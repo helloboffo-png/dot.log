@@ -42,7 +42,6 @@
     --plate-ink: #F5F6F4;
     --tab-bg: #FFFFFF;
     --shadow: 0 1px 3px rgba(30,36,42,.08), 0 4px 14px rgba(30,36,42,.06);
-    --calendar-icon: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%235B646D%27%20d=%27M7%202a1%201%200%200%201%201%201v1h8V3a1%201%200%201%201%202%200v1h1a2%202%200%200%201%202%202v13a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2V6a2%202%200%200%201%202-2h1V3a1%201%200%200%201%201-1zM4%2010v9a1%201%200%200%200%201%201h14a1%201%200%200%200%201-1v-9H4z%27/%3E%3C/svg%3E");
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -60,7 +59,6 @@
       --plate-ink: #22282E;
       --tab-bg: #21262D;
       --shadow: 0 1px 3px rgba(0,0,0,.35), 0 4px 14px rgba(0,0,0,.25);
-      --calendar-icon: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%239AA4AD%27%20d=%27M7%202a1%201%200%200%201%201%201v1h8V3a1%201%200%201%201%202%200v1h1a2%202%200%200%201%202%202v13a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2V6a2%202%200%200%201%202-2h1V3a1%201%200%200%201%201-1zM4%2010v9a1%201%200%200%200%201%201h14a1%201%200%200%200%201-1v-9H4z%27/%3E%3C/svg%3E");
     }
   }
   :root[data-theme="light"] {
@@ -69,7 +67,6 @@
     --good: #3E9B6B; --good-soft: #E3F1E9; --danger: #C9553D;
     --plate-bg: #22282E; --plate-ink: #F5F6F4; --tab-bg: #FFFFFF;
     --shadow: 0 1px 3px rgba(30,36,42,.08), 0 4px 14px rgba(30,36,42,.06);
-    --calendar-icon: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%235B646D%27%20d=%27M7%202a1%201%200%200%201%201%201v1h8V3a1%201%200%201%201%202%200v1h1a2%202%200%200%201%202%202v13a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2V6a2%202%200%200%201%202-2h1V3a1%201%200%200%201%201-1zM4%2010v9a1%201%200%200%200%201%201h14a1%201%200%200%200%201-1v-9H4z%27/%3E%3C/svg%3E");
   }
   :root[data-theme="dark"] {
     --paper: #171B20; --card: #21262D; --ink: #E9ECEE; --ink-soft: #9AA4AD;
@@ -77,7 +74,6 @@
     --good: #52B983; --good-soft: #22352B; --danger: #E07A63;
     --plate-bg: #F0F1EE; --plate-ink: #22282E; --tab-bg: #21262D;
     --shadow: 0 1px 3px rgba(0,0,0,.35), 0 4px 14px rgba(0,0,0,.25);
-    --calendar-icon: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%239AA4AD%27%20d=%27M7%202a1%201%200%200%201%201%201v1h8V3a1%201%200%201%201%202%200v1h1a2%202%200%200%201%202%202v13a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2V6a2%202%200%200%201%202-2h1V3a1%201%200%200%201%201-1zM4%2010v9a1%201%200%200%200%201%201h14a1%201%200%200%200%201-1v-9H4z%27/%3E%3C/svg%3E");
   }
 
   * { box-sizing: border-box; }
@@ -164,33 +160,29 @@
 
   /* ---- inputs ---- */
   label.field { display: block; font-size: 13px; font-weight: 600; color: var(--ink-soft); margin: 12px 0 4px; }
-  input[type="date"], input[type="month"], input[type="number"], input[type="text"], select {
+  input[type="date"], input[type="month"], input[type="number"], input[type="text"], textarea, select {
     width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
     font: inherit; color: var(--ink);
     background: var(--paper);
     border: 1px solid var(--line);
     border-radius: 10px;
     padding: 10px 12px;
   }
-  input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  textarea { resize: vertical; min-height: 80px; }
+  input:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  /* recolor the date-picker's calendar glyph to match the dropdown's chevron.
-     Drawn as our own background-image (not a masked/recolored native icon —
-     that approach silently disappeared on at least one real Android phone,
-     since -webkit-mask-image support on ::-webkit-calendar-picker-indicator
-     is inconsistent). The native indicator is kept fully present and
-     clickable, just invisible, so tapping still opens the real date picker;
-     our icon is purely a paint layer underneath it. */
-  input[type="date"] {
-    background-image: var(--calendar-icon);
-    background-repeat: no-repeat;
-    background-position: right 12px center;
-    background-size: 20px 20px;
-    padding-right: 40px;
-  }
-  input[type="date"]::-webkit-calendar-picker-indicator {
-    opacity: 0;
-  }
+  /* iOS Safari's native date/month pickers can render wider than the box
+     they're given (a known platform quirk, independent of our own CSS —
+     it affects both type=date and type=month here) and will visually
+     protrude past the card instead of shrinking to fit. A colored custom
+     icon was tried here twice and broke differently on two real phones
+     (invisible on Android, this overflow on iOS), so that's been dropped
+     in favor of the plain native icon. This wrapper is the actual fix:
+     it clips anything the OS renders wider than 100% back down to the
+     card's width, so the control can never spill past its container. */
+  .field-clip { overflow: hidden; border-radius: 10px; }
 
   .row2 { display: flex; gap: 10px; }
   .row2 > div { flex: 1; }
@@ -389,7 +381,7 @@
       <p class="hint">Pick the date, tap the plate you drove, add OT if any.</p>
 
       <label class="field" for="log-date">Date</label>
-      <input type="date" id="log-date" max="2100-12-31">
+      <div class="field-clip"><input type="date" id="log-date" max="2100-12-31"></div>
 
       <label class="field" for="plate-select">Vehicle driven</label>
       <select id="plate-select"></select>
@@ -422,7 +414,7 @@
     <div class="card">
       <h2>Month summary</h2>
       <label class="field" for="month-pick">Month</label>
-      <input type="month" id="month-pick" max="2100-12">
+      <div class="field-clip"><input type="month" id="month-pick" max="2100-12"></div>
       <div class="stat-row">
         <div class="stat"><div class="n" id="stat-days">0</div><div class="l">Days driven</div></div>
         <div class="stat"><div class="n" id="stat-allow">$0</div><div class="l">Driving allowance</div></div>
@@ -461,16 +453,6 @@
 
   <!-- ============ SETTINGS ============ -->
   <section class="screen" id="screen-settings">
-    <div class="card">
-      <h2>Appearance</h2>
-      <p class="hint">Pick a look, or match whatever your phone is already set to.</p>
-      <div class="seg" id="theme-picker" role="group" aria-label="Appearance">
-        <button type="button" data-v="light">Day mode</button>
-        <button type="button" data-v="dark">Night mode</button>
-        <button type="button" data-v="auto" class="on">Follow device</button>
-      </div>
-    </div>
-
     <div class="card">
       <h2>My vehicles</h2>
       <p class="hint">Plates you rotate between. They appear in the Vehicle driven dropdown on the Log screen, with your most recently driven plate listed first.</p>
@@ -523,6 +505,26 @@
     </div>
 
     <div class="card">
+      <h2>Feedback</h2>
+      <p class="hint">Spot a bug, or have an idea to make this better? Send it straight over — this opens your own mail app with a message pre-filled, addressed to the developer, so you just need to hit send.</p>
+      <label class="field" for="feedback-name">Your name</label>
+      <input type="text" id="feedback-name" placeholder="e.g. Ryan">
+      <label class="field" for="feedback-text">Feedback</label>
+      <textarea id="feedback-text" rows="4" placeholder="What's working, what's not, what you wish it did..."></textarea>
+      <button class="primary" id="send-feedback">Send Feedback</button>
+    </div>
+
+    <div class="card">
+      <h2>Appearance</h2>
+      <p class="hint">Pick a look, or match whatever your phone is already set to.</p>
+      <div class="seg" id="theme-picker" role="group" aria-label="Appearance">
+        <button type="button" data-v="light">Day mode</button>
+        <button type="button" data-v="dark">Night mode</button>
+        <button type="button" data-v="auto" class="on">Follow device</button>
+      </div>
+    </div>
+
+    <div class="card">
       <h2>Backup</h2>
       <p class="hint">Your data lives only on this device. Export a backup file now and then; import it on a new phone to restore everything.</p>
       <div class="btn-row">
@@ -532,7 +534,7 @@
       <input type="file" id="import-file" accept=".json,application/json" style="display:none">
     </div>
 
-    <p class="hint" style="text-align:center; margin: 4px 0 0;">DOT.log · v1.9 (19 Jul 2026)<br>Gimme the moolah</p>
+    <p class="hint" style="text-align:center; margin: 4px 0 0;">DOT.log · v2.0 (19 Jul 2026)<br>Gimme the moolah</p>
   </section>
 </div>
 
@@ -1449,6 +1451,21 @@
     toast("Pay rules saved");
   });
 
+  /* Feedback — there's no backend to receive this (the app is a static,
+     account-free page), so "send straight to the developer" honestly means
+     opening the person's own mail app pre-filled and addressed correctly;
+     they still have to tap send themselves from there. */
+  $("send-feedback").addEventListener("click", function () {
+    var name = $("feedback-name").value.trim();
+    var msg = $("feedback-text").value.trim();
+    if (!msg) { toast("Type your feedback first"); return; }
+    var subject = "DOT.log feedback" + (name ? " from " + name : "");
+    var body = (name ? "From: " + name + "\n\n" : "") + msg;
+    var mailto = "mailto:helloboffo@gmail.com?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+    window.location.href = mailto;
+    toast("Opening your mail app — hit send there to deliver it");
+  });
+
   function renderNotifButton() {
     var b = $("enable-notif");
     if (!("Notification" in window)) {
@@ -1527,14 +1544,9 @@
 </script>
 
 <script>
-/* installable + works offline: cache the app shell so it opens with no
-   network at all once it's been loaded once */
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", function () {
-    navigator.serviceWorker.register("sw.js").catch(function () {
-      /* offline support just won't be available this session — the app
-         itself still works fine online */
-    });
+    navigator.serviceWorker.register("sw.js").catch(function () {});
   });
 }
 </script>
