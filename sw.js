@@ -2,7 +2,7 @@
    Bump CACHE_NAME whenever index.html changes so old cached copies get
    cleaned up — the fetch handler below already keeps things fresh in the
    background on its own, this is just a belt-and-braces cleanup trigger. */
-const CACHE_NAME = "dotlog-v3";
+const CACHE_NAME = "dotlog-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
