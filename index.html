@@ -118,7 +118,7 @@
   .card .hint { font-size: 13px; color: var(--ink-soft); margin: 0 0 12px; }
 
   /* ---- plate select + recent chips ---- */
-  select#plate-select {
+  select#plate-select, select#rcpt-plate {
     font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     font-weight: 700; letter-spacing: 0.06em;
     appearance: none; -webkit-appearance: none;
@@ -506,7 +506,12 @@
   <section class="screen" id="screen-taxi">
     <div class="card">
       <h2 id="taxi-form-title">Log a ride</h2>
-      <p class="hint">Grab or taxi trips you paid for yourself. Save the receipt here, then upload it to the company portal and mark it claimed.</p>
+      <p class="hint" id="taxi-form-hint">Grab or taxi trips you paid for yourself. Save the receipt here, then upload it to the company portal and mark it claimed.</p>
+
+      <div class="seg" id="rcpt-kind" role="group" aria-label="Receipt type">
+        <button type="button" data-v="taxi" class="on">Taxi / Grab</button>
+        <button type="button" data-v="parking">Parking</button>
+      </div>
 
       <label class="field" for="taxi-date">Date</label>
       <div class="field-clip"><input type="date" id="taxi-date" max="2100-12-31"></div>
@@ -517,12 +522,17 @@
           <input type="number" id="taxi-amount" min="0" step="0.01" inputmode="decimal" placeholder="12.40">
         </div>
         <div>
-          <label class="field" for="taxi-receipt">Receipt no.</label>
+          <label class="field" for="taxi-receipt"><span id="lbl-receipt">Receipt no.</span></label>
           <input type="text" id="taxi-receipt" placeholder="A-3F92KQ" autocapitalize="characters">
         </div>
       </div>
 
-      <label class="field" for="taxi-note">Trip <span style="font-weight:400">(optional)</span></label>
+      <div id="parking-vehicle" style="display:none;">
+        <label class="field" for="rcpt-plate">Vehicle parked</label>
+        <select id="rcpt-plate"></select>
+      </div>
+
+      <label class="field" for="taxi-note"><span id="lbl-note">Trip</span> <span style="font-weight:400">(optional)</span></label>
       <input type="text" id="taxi-note" placeholder="e.g. Caldecott to Punggol shoot">
 
       <label class="field">Receipt screenshot</label>
@@ -534,7 +544,7 @@
     </div>
 
     <div class="card">
-      <h2>Rides</h2>
+      <h2>Logged receipts</h2>
       <p class="hint" id="taxi-summary"></p>
       <div id="taxi-list"></div>
     </div>
@@ -584,8 +594,8 @@
     </div>
 
     <div class="card">
-      <h2>Taxi &amp; ride claims</h2>
-      <p class="hint">Rides logged this month. Receipt screenshots stay on the Taxi tab — upload those to the portal yourself.</p>
+      <h2>Receipt claims</h2>
+      <p class="hint">Taxi fares and parking logged this month. The screenshots stay on the Receipts tab — upload those to the portal yourself.</p>
       <div class="tbl-wrap"><table id="taxi-table"></table></div>
       <div class="totals-line" id="taxi-month-total"></div>
       <div class="btn-row"><button class="secondary" id="copy-taxi">Copy list</button></div>
@@ -710,7 +720,7 @@
       </div>
     </details>
 
-    <p class="hint" style="text-align:center; margin: 4px 0 0;">DOT.log · v2.2 (13 Aug 2026)<br>Gimme the moolah</p>
+    <p class="hint" style="text-align:center; margin: 4px 0 0;">DOT.log · v2.3 (13 Aug 2026)<br>Gimme the moolah</p>
   </section>
 </div>
 
@@ -724,7 +734,7 @@
   <button data-screen="screen-taxi">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21V3z"/><path d="M9 8.5h6M9 12.5h6"/>
-    </svg>Taxi<span class="ico-bar"></span>
+    </svg>Receipts<span class="ico-bar"></span>
   </button>
   <button data-screen="screen-history">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -795,6 +805,15 @@
     /* taxi arrived in v2.2 — installs older than that simply have no such
        key, so it backfills empty and every existing log is left untouched */
     if (!Array.isArray(db.taxi)) db.taxi = [];
+    /* v2.3 added parking alongside taxi in the same list; anything saved
+       before that is by definition a taxi fare. Malformed rows are dropped
+       rather than left to blow up rendering later. */
+    db.taxi = db.taxi.filter(function (r) { return r && typeof r === "object" && r.id && r.date; });
+    db.taxi.forEach(function (r) {
+      if (r.kind !== "parking") r.kind = "taxi";
+      if (typeof r.plate !== "string") r.plate = "";
+      if (typeof r.amount !== "number" || isNaN(r.amount)) r.amount = 0;
+    });
     if (!db.settings) db.settings = defaults().settings;
     /* migrate v1 fields (weekday/weekend multipliers, holiday flag) */
     if (db.settings.multWeekday !== undefined) {
@@ -1099,10 +1118,12 @@
     var bits = [];
     if (e && e.plate) bits.push("Drove " + e.plate);
     if (e && e.ot > 0) bits.push(hoursStr(e.ot) + "h OT (" + DAY_TYPE_LABEL[e.dayType] + ")");
-    if (rides.length) {
-      bits.push(rides.length + " ride" + (rides.length === 1 ? "" : "s") + " " +
-        money(rides.reduce(function (s, r) { return s + r.amount; }, 0)));
-    }
+    ["taxi", "parking"].forEach(function (k) {
+      var of = rides.filter(function (r) { return r.kind === k; });
+      if (!of.length) return;
+      bits.push(of.length + " " + KIND[k].label.toLowerCase() + " " +
+        money(of.reduce(function (s, r) { return s + r.amount; }, 0)));
+    });
     banner.appendChild(el("span", null, "Today logged: " + (bits.join(" · ") || "nothing")));
     box.appendChild(banner);
   }
@@ -1296,9 +1317,83 @@
   }
 
   /* ---------- taxi / ride claims ---------- */
-  var editingRide = null;      /* id of the ride loaded into the form, if any */
+  var editingRide = null;      /* id of the receipt loaded into the form, if any */
   var formPhoto = null;        /* newly picked screenshot, not yet written */
-  var formPhotoHas = false;    /* the ride being edited already has one stored */
+  var formPhotoHas = false;    /* the receipt being edited already has one stored */
+  var formKind = "taxi";       /* which of the two receipt types the form is on */
+
+  var KIND = {
+    taxi: {
+      title: "Log a ride", editTitle: "Edit ride",
+      save: "Save ride", update: "Update ride", label: "Taxi",
+      hint: "Grab or taxi trips you paid for yourself. Save the receipt here, then upload it to the company portal and mark it claimed.",
+      refLabel: "Receipt no.", refPlaceholder: "A-3F92KQ", amtPlaceholder: "12.40",
+      noteLabel: "Trip", notePlaceholder: "e.g. Caldecott to Punggol shoot"
+    },
+    parking: {
+      title: "Log parking", editTitle: "Edit parking",
+      save: "Save parking", update: "Update parking", label: "Parking",
+      hint: "Roadside parking you paid through Parking.sg. Screenshot the session receipt, save it here, then upload it to the portal and mark it claimed.",
+      refLabel: "Session no.", refPlaceholder: "e.g. 8821047", amtPlaceholder: "1.20",
+      noteLabel: "Location", notePlaceholder: "e.g. Tanjong Pagar Rd"
+    }
+  };
+
+  /* the plate dropdown on a parking receipt — the company wants to know
+     which vehicle was parked, and you've usually already logged that on
+     the Log tab for the same date, so it fills itself in */
+  function renderRcptPlates(selected) {
+    var sel = $("rcpt-plate");
+    sel.textContent = "";
+    var none = el("option", null, "— none —");
+    none.value = "";
+    sel.appendChild(none);
+    db.vehicles.forEach(function (v) {
+      var o = el("option", null, v);
+      o.value = v;
+      sel.appendChild(o);
+    });
+    /* an old receipt can name a plate that's since been retired from the
+       fleet list — keep it selectable rather than silently blanking it */
+    if (selected && db.vehicles.indexOf(selected) === -1) {
+      var o = el("option", null, selected);
+      o.value = selected;
+      sel.appendChild(o);
+    }
+    sel.value = selected || "";
+  }
+  function plateLoggedOn(iso) {
+    var e = iso && db.entries[iso];
+    return (e && e.plate) || "";
+  }
+
+  function setRcptKind(v, keepPlate) {
+    formKind = v;
+    var k = KIND[v];
+    document.querySelectorAll("#rcpt-kind button").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.v === v);
+    });
+    $("lbl-receipt").textContent = k.refLabel;
+    $("taxi-receipt").placeholder = k.refPlaceholder;
+    $("taxi-amount").placeholder = k.amtPlaceholder;
+    $("lbl-note").textContent = k.noteLabel;
+    $("taxi-note").placeholder = k.notePlaceholder;
+    $("taxi-form-hint").textContent = k.hint;
+    $("taxi-form-title").textContent = editingRide ? k.editTitle : k.title;
+    $("save-taxi").textContent = editingRide ? k.update : k.save;
+    $("parking-vehicle").style.display = v === "parking" ? "" : "none";
+    if (v === "parking" && !keepPlate) renderRcptPlates(plateLoggedOn($("taxi-date").value));
+  }
+
+  document.querySelectorAll("#rcpt-kind button").forEach(function (b) {
+    b.addEventListener("click", function () { setRcptKind(b.dataset.v); });
+  });
+
+  $("taxi-date").addEventListener("change", function () {
+    /* follow the date to that day's vehicle, but never overwrite a plate
+       the user picked deliberately */
+    if (formKind === "parking" && !$("rcpt-plate").value) renderRcptPlates(plateLoggedOn(this.value));
+  });
 
   function ridesSorted() {
     /* newest first, and stable for two rides on the same date via the id,
@@ -1321,9 +1416,10 @@
     $("taxi-amount").value = "";
     $("taxi-receipt").value = "";
     $("taxi-note").value = "";
-    $("taxi-form-title").textContent = "Log a ride";
-    $("save-taxi").textContent = "Save ride";
     $("cancel-taxi").style.display = "none";
+    /* deliberately stays on whichever type was just used — logging three
+       parking sessions in a row shouldn't flip back to taxi each time */
+    setRcptKind(formKind);
     renderPhotoSlot();
   }
 
@@ -1410,10 +1506,12 @@
     function commit(hasPhoto) {
       var rec = {
         id: id,
+        kind: formKind,
         date: date,
         amount: Math.round(amt * 100) / 100,
         receipt: receipt,
         note: note,
+        plate: formKind === "parking" ? $("rcpt-plate").value : "",
         photo: hasPhoto,
         claimed: existing ? !!existing.claimed : false
       };
@@ -1423,7 +1521,7 @@
       resetTaxiForm();
       renderTaxi();
       renderTodayStatus();
-      toast((existing ? "Updated " : "Saved ") + money(rec.amount) + " ride");
+      toast((existing ? "Updated " : "Saved ") + money(rec.amount) + " " + KIND[rec.kind].label.toLowerCase());
     }
 
     if (formPhoto) {
@@ -1450,9 +1548,18 @@
     /* two separate facts, stated separately — a single "·" list reads as
        though the unclaimed count is also scoped to this month, when it's
        deliberately every outstanding receipt regardless of age */
-    var summary = "This month: " + thisMonth.length + " ride" + (thisMonth.length === 1 ? "" : "s");
-    if (thisMonth.length) summary += " · " + money(thisMonth.reduce(function (s, r) { return s + r.amount; }, 0));
-    summary += ".";
+    var summary;
+    if (!thisMonth.length) {
+      summary = "This month: nothing logged yet.";
+    } else {
+      var byKind = ["taxi", "parking"].map(function (k) {
+        var of = thisMonth.filter(function (r) { return r.kind === k; });
+        if (!of.length) return null;
+        return of.length + " " + KIND[k].label.toLowerCase() + " · " +
+          money(of.reduce(function (s, r) { return s + r.amount; }, 0));
+      }).filter(Boolean);
+      summary = "This month: " + byKind.join(", ") + ".";
+    }
     if (unclaimed.length) {
       summary += " " + unclaimed.length + " receipt" + (unclaimed.length === 1 ? "" : "s") + " still to claim (" +
         money(unclaimed.reduce(function (s, r) { return s + r.amount; }, 0)) + ").";
@@ -1512,9 +1619,14 @@
       top.appendChild(tag);
       main.appendChild(top);
 
-      var sub = fmt(r.date) + (r.receipt ? " · " + r.receipt : "");
+      /* type leads the line: at a glance you can tell a $1.20 parking
+         session from a fare without reading the amount twice */
+      var sub = KIND[r.kind].label + " · " + fmt(r.date) + (r.receipt ? " · " + r.receipt : "");
       main.appendChild(el("div", "ride-sub", sub));
-      if (r.note) main.appendChild(el("div", "ride-sub", r.note));
+      var sub2 = [];
+      if (r.kind === "parking" && r.plate) sub2.push(r.plate);
+      if (r.note) sub2.push(r.note);
+      if (sub2.length) main.appendChild(el("div", "ride-sub", sub2.join(" · ")));
 
       var acts = el("div", "ride-acts");
       var edit = el("button", "danger-link", "Edit");
@@ -1527,8 +1639,10 @@
         $("taxi-amount").value = r.amount;
         $("taxi-receipt").value = r.receipt || "";
         $("taxi-note").value = r.note || "";
-        $("taxi-form-title").textContent = "Edit ride";
-        $("save-taxi").textContent = "Update ride";
+        renderRcptPlates(r.plate || "");
+        /* keepPlate: show exactly what this receipt was saved with, rather
+           than re-deriving it from whatever is logged for that date now */
+        setRcptKind(r.kind || "taxi", true);
         $("cancel-taxi").style.display = "";
         renderPhotoSlot();
         window.scrollTo(0, 0);
@@ -1537,8 +1651,8 @@
       var del = el("button", "danger-link", "Delete");
       del.addEventListener("click", function () {
         confirmDialog({
-          title: "Delete ride?",
-          message: "Delete the " + money(r.amount) + " ride on " + fmt(r.date) +
+          title: "Delete receipt?",
+          message: "Delete the " + money(r.amount) + " " + KIND[r.kind].label.toLowerCase() + " receipt from " + fmt(r.date) +
             (r.photo ? ", including its receipt screenshot" : "") + "? This can't be undone.",
           confirmLabel: "Delete",
           onConfirm: function () {
@@ -1549,7 +1663,7 @@
             save();
             renderTaxi();
             renderTodayStatus();
-            toast("Ride deleted");
+            toast("Receipt deleted");
           }
         });
       });
@@ -1631,23 +1745,31 @@
     tTotal.textContent = "";
     var rides = monthRides(ym);
     if (!rides.length) {
-      tt.appendChild(el("caption", "empty", "No rides logged this month."));
+      tt.appendChild(el("caption", "empty", "No taxi or parking receipts logged this month."));
     } else {
       var thead3 = el("thead"); var hr3 = el("tr");
-      ["Date", "Receipt", "Amount"].forEach(function (h, i) { hr3.appendChild(el("th", i === 2 ? "num" : null, h)); });
+      ["Date", "Type", "Ref", "Amount"].forEach(function (h, i) { hr3.appendChild(el("th", i === 3 ? "num" : null, h)); });
       thead3.appendChild(hr3); tt.appendChild(thead3);
       var tb3 = el("tbody");
       rides.forEach(function (r) {
         var tr = el("tr");
         tr.appendChild(el("td", null, fmt(r.date)));
+        tr.appendChild(el("td", null, KIND[r.kind].label));
         tr.appendChild(el("td", null, r.receipt || "–"));
         tr.appendChild(el("td", "num", money(r.amount)));
         tb3.appendChild(tr);
       });
       tt.appendChild(tb3);
       var tSum = rides.reduce(function (s, r) { return s + r.amount; }, 0);
+      var tLine = rides.length + " receipt" + (rides.length === 1 ? "" : "s") + " = " + money(tSum) + " total";
+      /* broken out by type because they're filed as separate claims */
+      var split = ["taxi", "parking"].map(function (k) {
+        var of = rides.filter(function (r) { return r.kind === k; });
+        return of.length ? KIND[k].label.toLowerCase() + " " + money(of.reduce(function (s, r) { return s + r.amount; }, 0)) : null;
+      }).filter(Boolean);
+      if (split.length > 1) tLine += " (" + split.join(", ") + ")";
+      tLine += ".";
       var tOpen = rides.filter(function (r) { return !r.claimed; });
-      var tLine = rides.length + " ride" + (rides.length === 1 ? "" : "s") + " = " + money(tSum) + " total.";
       if (tOpen.length) {
         tLine += " " + tOpen.length + " still to claim (" +
           money(tOpen.reduce(function (s, r) { return s + r.amount; }, 0)) + ").";
@@ -1980,11 +2102,12 @@
   $("copy-taxi").addEventListener("click", function () {
     var ym = $("month-pick").value || todayISO().slice(0, 7);
     var rides = monthRides(ym);
-    if (!rides.length) { toast("No rides to copy for this month"); return; }
+    if (!rides.length) { toast("No receipts to copy for this month"); return; }
     var text = rides.map(function (r) {
-      return fmt(r.date) + "\t" + (r.receipt || "-") + "\t" + r.amount.toFixed(2);
+      return [fmt(r.date), KIND[r.kind].label, r.receipt || "-",
+              r.plate || "", r.amount.toFixed(2)].join("\t");
     }).join("\n");
-    openExport("Taxi claims — " + monthLabel(ym), text, null);
+    openExport("Receipt claims — " + monthLabel(ym), text, null);
   });
 
   /* ---------- settings ---------- */
