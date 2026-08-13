@@ -157,6 +157,8 @@
     background: color-mix(in srgb, var(--accent) 14%, var(--card));
   }
   .seg button small { display: block; font-weight: 400; font-size: 11px; color: var(--ink-soft); }
+  /* three fixed labels that must each sit on one line at 375px */
+  #theme-picker button { font-size: 12px; padding: 10px 2px; }
 
   /* ---- inputs ---- */
   label.field { display: block; font-size: 13px; font-weight: 600; color: var(--ink-soft); margin: 12px 0 4px; }
@@ -291,6 +293,99 @@
 
   .empty { color: var(--ink-soft); font-size: 14px; text-align: center; padding: 18px 0; }
 
+  /* ---- collapsible settings sections ----
+     Settings had grown to six tall stacked cards, so the screen read as one
+     long wall with the 22-plate vehicle list in the middle of it. Native
+     <details> keeps each one to a single tidy row until it's actually
+     needed — and stays keyboard-operable without any JS of ours. */
+  details.sec { padding: 0; }
+  details.sec > summary {
+    list-style: none;
+    display: flex; align-items: center; gap: 10px;
+    padding: 15px 16px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  details.sec > summary::-webkit-details-marker { display: none; }
+  details.sec > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 14px; }
+  .sec-title {
+    flex: 1;
+    font-size: 12px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.09em;
+    color: var(--ink);
+  }
+  .sec-meta { font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .chev {
+    flex: none; width: 8px; height: 8px; margin: -3px 2px 0 0;
+    border-right: 2px solid var(--ink-soft); border-bottom: 2px solid var(--ink-soft);
+    transform: rotate(45deg);
+    transition: transform .15s ease;
+  }
+  details.sec[open] > summary .chev { transform: rotate(-135deg); margin-top: 3px; }
+  @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
+  .sec-body { padding: 0 16px 16px; }
+  .sec-body > .field:first-child { margin-top: 0; }
+
+  /* ---- taxi / ride claims ---- */
+  .photo-add {
+    width: 100%;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--paper);
+    border: 1.5px dashed var(--line);
+    border-radius: 12px;
+    padding: 20px 12px;
+    font: inherit; font-size: 14px; font-weight: 600;
+    color: var(--ink-soft);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .photo-prev { display: flex; gap: 12px; align-items: flex-start; }
+  .photo-prev img {
+    width: 74px; height: 94px; object-fit: cover;
+    border-radius: 10px; border: 1px solid var(--line);
+    background: var(--paper); cursor: zoom-in; flex: none;
+  }
+  .photo-prev .btn-row { margin-top: 0; flex-direction: column; }
+
+  .ride-month {
+    font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.07em;
+    color: var(--ink-soft);
+    padding: 14px 2px 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .ride-month:first-child { padding-top: 4px; }
+  .ride { display: flex; gap: 12px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
+  .ride:last-child { border-bottom: none; }
+  .ride-thumb {
+    width: 44px; height: 56px; flex: none;
+    border-radius: 8px; border: 1px solid var(--line);
+    object-fit: cover; background: var(--paper); cursor: zoom-in;
+  }
+  .ride-thumb.none {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; color: var(--ink-soft);
+    cursor: default; text-align: center; line-height: 1.2;
+  }
+  .ride-main { flex: 1; min-width: 0; }
+  .ride-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .ride-amt { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ride-sub {
+    font-size: 12px; color: var(--ink-soft);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .ride-acts { display: flex; gap: 16px; margin-top: 6px; }
+  .ride-acts button { padding: 2px 0; min-height: 0; font-size: 12px; }
+  .tag {
+    flex: none;
+    font: inherit; font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.06em;
+    border: none; border-radius: 999px; padding: 4px 9px;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .tag.done { background: var(--good-soft); color: var(--good); }
+  .tag.todo { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--ink); }
+
   /* ---- tabs ---- */
   nav.tabs {
     position: fixed; bottom: 0; left: 0; right: 0;
@@ -310,7 +405,9 @@
     display: flex; flex-direction: column; align-items: center; gap: 3px;
   }
   nav.tabs button.active { color: var(--ink); }
-  nav.tabs button .ico { font-size: 20px; line-height: 1; }
+  /* line icons rather than emoji: emoji render at different weights, colours
+     and baselines on every platform, so the bar never looked like one set */
+  nav.tabs button svg { width: 22px; height: 22px; display: block; }
   nav.tabs button.active .ico-bar { background: var(--accent); }
   .ico-bar { width: 22px; height: 3px; border-radius: 2px; background: transparent; margin-top: 2px; }
 
@@ -361,6 +458,11 @@
     resize: none;
   }
   .modal .hint { font-size: 12px; color: var(--ink-soft); margin: 8px 0 0; }
+  .modal img#modal-img {
+    width: 100%; height: auto; display: block;
+    border-radius: 10px; border: 1px solid var(--line);
+    background: var(--paper);
+  }
 </style>
 </head>
 <body>
@@ -397,6 +499,44 @@
       </div>
 
       <button class="primary" id="save-entry">Save this day</button>
+    </div>
+  </section>
+
+  <!-- ============ TAXI ============ -->
+  <section class="screen" id="screen-taxi">
+    <div class="card">
+      <h2 id="taxi-form-title">Log a ride</h2>
+      <p class="hint">Grab or taxi trips you paid for yourself. Save the receipt here, then upload it to the company portal and mark it claimed.</p>
+
+      <label class="field" for="taxi-date">Date</label>
+      <div class="field-clip"><input type="date" id="taxi-date" max="2100-12-31"></div>
+
+      <div class="row2">
+        <div>
+          <label class="field" for="taxi-amount">Amount ($)</label>
+          <input type="number" id="taxi-amount" min="0" step="0.01" inputmode="decimal" placeholder="12.40">
+        </div>
+        <div>
+          <label class="field" for="taxi-receipt">Receipt no.</label>
+          <input type="text" id="taxi-receipt" placeholder="A-3F92KQ" autocapitalize="characters">
+        </div>
+      </div>
+
+      <label class="field" for="taxi-note">Trip <span style="font-weight:400">(optional)</span></label>
+      <input type="text" id="taxi-note" placeholder="e.g. Caldecott to Punggol shoot">
+
+      <label class="field">Receipt screenshot</label>
+      <div id="taxi-photo-slot"></div>
+      <input type="file" id="taxi-file" accept="image/*" style="display:none">
+
+      <button class="primary" id="save-taxi">Save ride</button>
+      <button class="secondary" id="cancel-taxi" style="width:100%; margin-top:8px; display:none;">Cancel edit</button>
+    </div>
+
+    <div class="card">
+      <h2>Rides</h2>
+      <p class="hint" id="taxi-summary"></p>
+      <div id="taxi-list"></div>
     </div>
   </section>
 
@@ -444,6 +584,14 @@
     </div>
 
     <div class="card">
+      <h2>Taxi &amp; ride claims</h2>
+      <p class="hint">Rides logged this month. Receipt screenshots stay on the Taxi tab — upload those to the portal yourself.</p>
+      <div class="tbl-wrap"><table id="taxi-table"></table></div>
+      <div class="totals-line" id="taxi-month-total"></div>
+      <div class="btn-row"><button class="secondary" id="copy-taxi">Copy list</button></div>
+    </div>
+
+    <div class="card">
       <h2>Overtime breakdown</h2>
       <p class="hint">Check this against your payslip.</p>
       <div class="tbl-wrap"><table id="ot-table"></table></div>
@@ -453,18 +601,29 @@
 
   <!-- ============ SETTINGS ============ -->
   <section class="screen" id="screen-settings">
-    <div class="card">
-      <h2>My vehicles</h2>
-      <p class="hint">Plates you rotate between. They appear in the Vehicle driven dropdown on the Log screen, with your most recently driven plate listed first.</p>
-      <div id="vehicle-list"></div>
-      <div class="row2" style="margin-top:12px;">
-        <div><input type="text" id="new-plate" placeholder="e.g. SKV 1234 A" autocapitalize="characters"></div>
+    <details class="card sec" id="sec-vehicles">
+      <summary>
+        <span class="sec-title">My vehicles</span>
+        <span class="sec-meta" id="veh-count"></span>
+        <span class="chev"></span>
+      </summary>
+      <div class="sec-body">
+        <p class="hint">Plates you rotate between. They appear in the Vehicle driven dropdown on the Log screen, with your most recently driven plate listed first.</p>
+        <div id="vehicle-list"></div>
+        <div class="row2" style="margin-top:12px;">
+          <div><input type="text" id="new-plate" placeholder="e.g. SKV 1234 A" autocapitalize="characters"></div>
+        </div>
+        <button class="primary" id="add-plate">Add vehicle</button>
       </div>
-      <button class="primary" id="add-plate">Add vehicle</button>
-    </div>
+    </details>
 
-    <div class="card">
-      <h2>Pay rules</h2>
+    <details class="card sec">
+      <summary>
+        <span class="sec-title">Pay rules</span>
+        <span class="sec-meta" id="pay-meta"></span>
+        <span class="chev"></span>
+      </summary>
+      <div class="sec-body">
       <label class="field" for="allowance">Driving allowance per day ($)</label>
       <input type="number" id="allowance" min="0" step="0.5" value="14" inputmode="decimal">
       <label class="field" for="base-rate">Base hourly rate ($/hour)</label>
@@ -496,27 +655,11 @@
       </div>
       <p class="hint" style="margin-top:10px;">Normal day and off day callback OT pay the standard rate. Rest day callback pays the rest day rate for the first 8 hours, then drops back to the standard rate. Public holidays have no special rate on shift work.</p>
       <button class="primary" id="save-settings">Save pay rules</button>
-    </div>
-
-    <div class="card">
-      <h2>Month-end reminder</h2>
-      <p class="hint">When a month ends, the Log screen shows a banner that the month's claim PDF is ready until you dismiss it. Turn on notifications to also get a pop-up when you open the app.</p>
-      <button class="secondary" id="enable-notif" style="width:100%">Turn on notifications</button>
-    </div>
-
-    <div class="card">
-      <h2>Feedback</h2>
-      <p class="hint">Spot a bug, or have an idea to make this better? Send it straight over — this opens your own mail app with a message pre-filled, addressed to the developer, so you just need to hit send.</p>
-      <label class="field" for="feedback-name">Your name</label>
-      <input type="text" id="feedback-name" placeholder="e.g. Ryan">
-      <label class="field" for="feedback-text">Feedback</label>
-      <textarea id="feedback-text" rows="4" placeholder="What's working, what's not, what you wish it did..."></textarea>
-      <button class="primary" id="send-feedback">Send Feedback</button>
-    </div>
+      </div>
+    </details>
 
     <div class="card">
       <h2>Appearance</h2>
-      <p class="hint">Pick a look, or match whatever your phone is already set to.</p>
       <div class="seg" id="theme-picker" role="group" aria-label="Appearance">
         <button type="button" data-v="light">Day mode</button>
         <button type="button" data-v="dark">Night mode</button>
@@ -524,25 +667,81 @@
       </div>
     </div>
 
-    <div class="card">
-      <h2>Backup</h2>
-      <p class="hint">Your data lives only on this device. Export a backup file now and then; import it on a new phone to restore everything.</p>
-      <div class="btn-row">
-        <button class="secondary" id="export-data">Export backup</button>
-        <button class="secondary" id="import-data">Import backup</button>
+    <details class="card sec">
+      <summary>
+        <span class="sec-title">Month-end reminder</span>
+        <span class="sec-meta" id="notif-meta"></span>
+        <span class="chev"></span>
+      </summary>
+      <div class="sec-body">
+        <p class="hint">When a month ends, the Log screen shows a banner that the month's claim PDF is ready until you dismiss it. Turn on notifications to also get a pop-up when you open the app.</p>
+        <button class="secondary" id="enable-notif" style="width:100%">Turn on notifications</button>
       </div>
-      <input type="file" id="import-file" accept=".json,application/json" style="display:none">
-    </div>
+    </details>
 
-    <p class="hint" style="text-align:center; margin: 4px 0 0;">DOT.log · v2.1 (21 Jul 2026)<br>Gimme the moolah</p>
+    <details class="card sec">
+      <summary>
+        <span class="sec-title">Backup</span>
+        <span class="chev"></span>
+      </summary>
+      <div class="sec-body">
+        <p class="hint">Your data lives only on this device. Export a backup file now and then; import it on a new phone to restore everything.</p>
+        <p class="hint">Receipt screenshots are the one exception — they're far too big for a backup file, so they stay on this phone only. The originals are still in your own Photos app, and once a receipt is uploaded to the portal you don't need this copy anyway.</p>
+        <div class="btn-row">
+          <button class="secondary" id="export-data">Export backup</button>
+          <button class="secondary" id="import-data">Import backup</button>
+        </div>
+        <input type="file" id="import-file" accept=".json,application/json" style="display:none">
+      </div>
+    </details>
+
+    <details class="card sec">
+      <summary>
+        <span class="sec-title">Feedback</span>
+        <span class="chev"></span>
+      </summary>
+      <div class="sec-body">
+        <p class="hint">Spot a bug, or have an idea to make this better? Send it straight over — this opens your own mail app with a message pre-filled, addressed to the developer, so you just need to hit send.</p>
+        <label class="field" for="feedback-name">Your name</label>
+        <input type="text" id="feedback-name" placeholder="e.g. Ryan">
+        <label class="field" for="feedback-text">Feedback</label>
+        <textarea id="feedback-text" rows="4" placeholder="What's working, what's not, what you wish it did..."></textarea>
+        <button class="primary" id="send-feedback">Send Feedback</button>
+      </div>
+    </details>
+
+    <p class="hint" style="text-align:center; margin: 4px 0 0;">DOT.log · v2.2 (13 Aug 2026)<br>Gimme the moolah</p>
   </section>
 </div>
 
 <nav class="tabs" aria-label="Sections">
-  <button data-screen="screen-log" class="active"><span class="ico">🚗</span>Log<span class="ico-bar"></span></button>
-  <button data-screen="screen-history"><span class="ico">📋</span>History<span class="ico-bar"></span></button>
-  <button data-screen="screen-month"><span class="ico">📅</span>Month<span class="ico-bar"></span></button>
-  <button data-screen="screen-settings"><span class="ico">⚙️</span>Settings<span class="ico-bar"></span></button>
+  <button data-screen="screen-log" class="active">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.7"/>
+      <path d="M3.3 10.6h6M15 10.6h5.7M12 14.7V21"/>
+    </svg>Log<span class="ico-bar"></span>
+  </button>
+  <button data-screen="screen-taxi">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21V3z"/><path d="M9 8.5h6M9 12.5h6"/>
+    </svg>Taxi<span class="ico-bar"></span>
+  </button>
+  <button data-screen="screen-history">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>
+    </svg>History<span class="ico-bar"></span>
+  </button>
+  <button data-screen="screen-month">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>
+    </svg>Month<span class="ico-bar"></span>
+  </button>
+  <button data-screen="screen-settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 8h9M19 8h1M4 16h3M13 16h7"/>
+      <circle cx="16" cy="8" r="2.4"/><circle cx="10" cy="16" r="2.4"/>
+    </svg>Settings<span class="ico-bar"></span>
+  </button>
 </nav>
 
 <div class="toast" id="toast" role="status"></div>
@@ -551,6 +750,7 @@
   <div class="modal">
     <h3 id="modal-title"></h3>
     <p class="hint" id="modal-message" style="display:none"></p>
+    <img id="modal-img" alt="Receipt screenshot" style="display:none">
     <textarea id="modal-text" readonly rows="9"></textarea>
     <div class="btn-row" id="modal-actions"></div>
     <p class="hint" id="modal-hint"></p>
@@ -578,6 +778,7 @@
     return {
       vehicles: SEED_PLATES.slice(),
       entries: {},
+      taxi: [],
       settings: { baseRate: null, multLow: 1.5, multHigh: 2, allowance: 14, theme: "auto" },
       dismissed: {}
     };
@@ -591,6 +792,9 @@
     if (!db || typeof db !== "object") db = defaults();
     if (!Array.isArray(db.vehicles)) db.vehicles = [];
     if (!db.entries || typeof db.entries !== "object") db.entries = {};
+    /* taxi arrived in v2.2 — installs older than that simply have no such
+       key, so it backfills empty and every existing log is left untouched */
+    if (!Array.isArray(db.taxi)) db.taxi = [];
     if (!db.settings) db.settings = defaults().settings;
     /* migrate v1 fields (weekday/weekend multipliers, holiday flag) */
     if (db.settings.multWeekday !== undefined) {
@@ -685,6 +889,90 @@
     toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2200);
   }
 
+  /* ---------- receipt photos (IndexedDB) ----------
+     Deliberately NOT in localStorage. The entire app state lives under one
+     localStorage key with a ~5MB budget; a few receipt screenshots would
+     blow through it, and a quota error mid-save would fail the write for
+     everything — taking the driving and OT logs down with the photo.
+     IndexedDB has its own, far larger quota and its own failure surface,
+     so a photo that won't fit can only ever cost you that photo.
+     Every call degrades to "no photo" rather than throwing, so the app
+     still works where IndexedDB is unavailable (e.g. private browsing). */
+  var IDB = { conn: null, dead: false };
+  function idb(cb) {
+    if (IDB.conn) return cb(IDB.conn);
+    if (IDB.dead || !window.indexedDB) return cb(null);
+    var req;
+    try { req = indexedDB.open("dotlog-photos", 1); }
+    catch (e) { IDB.dead = true; return cb(null); }
+    req.onupgradeneeded = function () {
+      if (!req.result.objectStoreNames.contains("photos")) req.result.createObjectStore("photos");
+    };
+    req.onsuccess = function () { IDB.conn = req.result; cb(IDB.conn); };
+    req.onerror = function () { IDB.dead = true; cb(null); };
+    req.onblocked = function () { IDB.dead = true; cb(null); };
+  }
+  function photoPut(id, blob, cb) {
+    idb(function (d) {
+      if (!d) return cb(false);
+      try {
+        var tx = d.transaction("photos", "readwrite");
+        tx.objectStore("photos").put(blob, id);
+        tx.oncomplete = function () { cb(true); };
+        tx.onerror = function () { cb(false); };
+        tx.onabort = function () { cb(false); };
+      } catch (e) { cb(false); }
+    });
+  }
+  function photoGet(id, cb) {
+    idb(function (d) {
+      if (!d) return cb(null);
+      try {
+        var r = d.transaction("photos", "readonly").objectStore("photos").get(id);
+        r.onsuccess = function () { cb(r.result || null); };
+        r.onerror = function () { cb(null); };
+      } catch (e) { cb(null); }
+    });
+  }
+  function photoDel(id) {
+    idb(function (d) {
+      if (!d) return;
+      try { d.transaction("photos", "readwrite").objectStore("photos").delete(id); } catch (e) {}
+    });
+  }
+
+  /* Phone screenshots are 3-4MB of mostly flat colour. Resize to a sane
+     ceiling before storing — but not so far that the booking ID and fare
+     stop being legible, since that's the entire point of keeping it. */
+  function shrinkImage(file, cb) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var MAX = 1400;
+      var scale = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+      var cw = Math.max(1, Math.round(img.naturalWidth * scale));
+      var ch = Math.max(1, Math.round(img.naturalHeight * scale));
+      var c = document.createElement("canvas");
+      c.width = cw; c.height = ch;
+      c.getContext("2d").drawImage(img, 0, 0, cw, ch);
+      URL.revokeObjectURL(url);
+      if (!c.toBlob) return cb(file);
+      c.toBlob(function (b) { cb(b || file); }, "image/jpeg", 0.82);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); cb(null); };
+    img.src = url;
+  }
+
+  /* object URLs handed to <img> tags must be released or the blobs stay
+     pinned in memory for the life of the page — every re-render clears
+     the ones the previous render created */
+  var liveUrls = [];
+  function objUrl(blob) { var u = URL.createObjectURL(blob); liveUrls.push(u); return u; }
+  function releaseUrls() {
+    liveUrls.forEach(function (u) { URL.revokeObjectURL(u); });
+    liveUrls = [];
+  }
+
   /* ---------- OT pay rules (shift work) ----------
      normal day OT / off day callback: all hours at multLow (1.5x)
      rest day callback: first 8h at multHigh (2x), hours beyond 8 at multLow (1.5x)
@@ -715,6 +1003,7 @@
     tabButtons.forEach(function (b) { b.classList.toggle("active", b.dataset.screen === screenId); });
     document.querySelectorAll(".screen").forEach(function (s) { s.classList.remove("active"); });
     $(screenId).classList.add("active");
+    if (screenId === "screen-taxi") renderTaxi();
     if (screenId === "screen-history") renderHistory();
     if (screenId === "screen-month") renderMonth();
     if (screenId === "screen-settings") renderSettings();
@@ -789,6 +1078,7 @@
       selectedPlate = null;
       renderPlates();
       switchTab("screen-settings");
+      $("sec-vehicles").open = true; /* the section is collapsed by default — the field has to be on screen to focus it */
       toast("Add your new plate below, then go back to Log");
       setTimeout(function () { $("new-plate").focus(); }, 50);
       return;
@@ -800,13 +1090,19 @@
   function renderTodayStatus() {
     var box = $("today-status");
     box.textContent = "";
-    var e = db.entries[todayISO()];
-    if (!e) return;
+    var iso = todayISO();
+    var e = db.entries[iso];
+    var rides = db.taxi.filter(function (r) { return r.date === iso; });
+    if (!e && !rides.length) return;
     var banner = el("div", "status-banner");
     banner.appendChild(el("span", "dot"));
     var bits = [];
-    if (e.plate) bits.push("Drove " + e.plate);
-    if (e.ot > 0) bits.push(hoursStr(e.ot) + "h OT (" + DAY_TYPE_LABEL[e.dayType] + ")");
+    if (e && e.plate) bits.push("Drove " + e.plate);
+    if (e && e.ot > 0) bits.push(hoursStr(e.ot) + "h OT (" + DAY_TYPE_LABEL[e.dayType] + ")");
+    if (rides.length) {
+      bits.push(rides.length + " ride" + (rides.length === 1 ? "" : "s") + " " +
+        money(rides.reduce(function (s, r) { return s + r.amount; }, 0)));
+    }
     banner.appendChild(el("span", null, "Today logged: " + (bits.join(" · ") || "nothing")));
     box.appendChild(banner);
   }
@@ -999,6 +1295,273 @@
     });
   }
 
+  /* ---------- taxi / ride claims ---------- */
+  var editingRide = null;      /* id of the ride loaded into the form, if any */
+  var formPhoto = null;        /* newly picked screenshot, not yet written */
+  var formPhotoHas = false;    /* the ride being edited already has one stored */
+
+  function ridesSorted() {
+    /* newest first, and stable for two rides on the same date via the id,
+       which carries the timestamp it was created at */
+    return db.taxi.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date > b.date ? -1 : 1;
+      return a.id > b.id ? -1 : 1;
+    });
+  }
+  function monthRides(ym) {
+    return db.taxi.filter(function (r) { return r.date.slice(0, 7) === ym; })
+      .sort(function (a, b) { return a.date > b.date ? 1 : a.date < b.date ? -1 : (a.id > b.id ? 1 : -1); });
+  }
+
+  function resetTaxiForm() {
+    editingRide = null;
+    formPhoto = null;
+    formPhotoHas = false;
+    $("taxi-date").value = todayISO();
+    $("taxi-amount").value = "";
+    $("taxi-receipt").value = "";
+    $("taxi-note").value = "";
+    $("taxi-form-title").textContent = "Log a ride";
+    $("save-taxi").textContent = "Save ride";
+    $("cancel-taxi").style.display = "none";
+    renderPhotoSlot();
+  }
+
+  function renderPhotoSlot() {
+    var slot = $("taxi-photo-slot");
+    slot.textContent = "";
+
+    function addButton(label) {
+      var b = el("button", "photo-add", label);
+      b.type = "button";
+      b.addEventListener("click", function () { $("taxi-file").click(); });
+      slot.appendChild(b);
+    }
+    function preview(blob) {
+      var wrap = el("div", "photo-prev");
+      var img = document.createElement("img");
+      img.src = objUrl(blob);
+      img.alt = "Receipt screenshot";
+      img.addEventListener("click", function () { openPhoto(blob); });
+      var col = el("div", "btn-row");
+      var rep = el("button", "secondary", "Replace");
+      rep.type = "button";
+      rep.addEventListener("click", function () { $("taxi-file").click(); });
+      var rem = el("button", "secondary danger", "Remove");
+      rem.type = "button";
+      rem.addEventListener("click", function () {
+        formPhoto = null;
+        formPhotoHas = false;
+        renderPhotoSlot();
+      });
+      col.appendChild(rep);
+      col.appendChild(rem);
+      wrap.appendChild(img);
+      wrap.appendChild(col);
+      slot.appendChild(wrap);
+    }
+
+    if (formPhoto) { preview(formPhoto); return; }
+    if (formPhotoHas && editingRide) {
+      photoGet(editingRide, function (blob) {
+        /* the form may have moved on while this read was in flight */
+        if (!blob || editingRide === null || formPhoto) { if (!formPhoto) { slot.textContent = ""; addButton("＋ Add screenshot"); } return; }
+        slot.textContent = "";
+        preview(blob);
+      });
+      return;
+    }
+    addButton("＋ Add screenshot");
+  }
+
+  $("taxi-file").addEventListener("change", function () {
+    var f = this.files[0];
+    this.value = "";
+    if (!f) return;
+    if (!/^image\//.test(f.type)) { toast("Pick an image file"); return; }
+    toast("Processing screenshot…");
+    shrinkImage(f, function (blob) {
+      if (!blob) { toast("Couldn't read that image"); return; }
+      formPhoto = blob;
+      formPhotoHas = false;
+      renderPhotoSlot();
+    });
+  });
+
+  $("cancel-taxi").addEventListener("click", function () {
+    resetTaxiForm();
+    toast("Edit cancelled");
+  });
+
+  $("save-taxi").addEventListener("click", function () {
+    var date = $("taxi-date").value;
+    if (!date) { toast("Pick a date first"); return; }
+    var amtRaw = $("taxi-amount").value.trim();
+    var amt = parseFloat(amtRaw);
+    if (amtRaw === "" || isNaN(amt) || amt <= 0) { toast("Enter the fare amount"); return; }
+    /* keep receipt numbers ASCII — the copy/export paths assume it, same
+       reason plates are restricted on the Log screen */
+    var receipt = $("taxi-receipt").value.trim().toUpperCase().replace(/[^A-Z0-9 \-\/]/g, "");
+    var note = $("taxi-note").value.trim().replace(/[^\x20-\x7E]/g, "");
+
+    var id = editingRide || ("r" + Date.now() + Math.random().toString(36).slice(2, 6));
+    var existing = editingRide ? db.taxi.filter(function (r) { return r.id === id; })[0] : null;
+
+    function commit(hasPhoto) {
+      var rec = {
+        id: id,
+        date: date,
+        amount: Math.round(amt * 100) / 100,
+        receipt: receipt,
+        note: note,
+        photo: hasPhoto,
+        claimed: existing ? !!existing.claimed : false
+      };
+      if (existing) db.taxi[db.taxi.indexOf(existing)] = rec;
+      else db.taxi.push(rec);
+      save();
+      resetTaxiForm();
+      renderTaxi();
+      renderTodayStatus();
+      toast((existing ? "Updated " : "Saved ") + money(rec.amount) + " ride");
+    }
+
+    if (formPhoto) {
+      photoPut(id, formPhoto, function (ok) {
+        if (!ok) toast("Ride saved, but the screenshot wouldn't store on this device");
+        commit(ok);
+      });
+      return;
+    }
+    /* photo removed during an edit — drop the stored blob too, so deleted
+       screenshots don't sit in IndexedDB forever taking up the quota */
+    if (existing && existing.photo && !formPhotoHas) photoDel(id);
+    commit(formPhotoHas);
+  });
+
+  function renderTaxi() {
+    releaseUrls();
+    var list = $("taxi-list");
+    list.textContent = "";
+
+    var cur = todayISO().slice(0, 7);
+    var thisMonth = monthRides(cur);
+    var unclaimed = db.taxi.filter(function (r) { return !r.claimed; });
+    /* two separate facts, stated separately — a single "·" list reads as
+       though the unclaimed count is also scoped to this month, when it's
+       deliberately every outstanding receipt regardless of age */
+    var summary = "This month: " + thisMonth.length + " ride" + (thisMonth.length === 1 ? "" : "s");
+    if (thisMonth.length) summary += " · " + money(thisMonth.reduce(function (s, r) { return s + r.amount; }, 0));
+    summary += ".";
+    if (unclaimed.length) {
+      summary += " " + unclaimed.length + " receipt" + (unclaimed.length === 1 ? "" : "s") + " still to claim (" +
+        money(unclaimed.reduce(function (s, r) { return s + r.amount; }, 0)) + ").";
+    }
+    $("taxi-summary").textContent = summary;
+
+    var rides = ridesSorted();
+    if (!rides.length) {
+      list.appendChild(el("div", "empty", "No rides logged yet."));
+      return;
+    }
+
+    var shownMonth = null;
+    rides.slice(0, 60).forEach(function (r) {
+      /* claims are filed per month, so break the list on month boundaries
+         rather than making the eye parse 60 identical-looking dates */
+      var ym = r.date.slice(0, 7);
+      if (ym !== shownMonth) {
+        shownMonth = ym;
+        var mTotal = monthRides(ym).reduce(function (s, x) { return s + x.amount; }, 0);
+        list.appendChild(el("div", "ride-month", monthLabel(ym) + " · " + money(mTotal)));
+      }
+      var row = el("div", "ride");
+
+      var thumb;
+      if (r.photo) {
+        thumb = document.createElement("img");
+        thumb.className = "ride-thumb";
+        thumb.alt = "Receipt for " + fmt(r.date);
+        photoGet(r.id, function (blob) {
+          if (blob) {
+            thumb.src = objUrl(blob);
+            thumb.addEventListener("click", function () { openPhoto(blob); });
+          } else {
+            /* metadata says there's a photo but the blob is gone — most
+               likely the browser evicted the store to reclaim space */
+            var miss = el("div", "ride-thumb none", "gone");
+            if (thumb.parentNode) thumb.parentNode.replaceChild(miss, thumb);
+          }
+        });
+      } else {
+        thumb = el("div", "ride-thumb none", "no pic");
+      }
+      row.appendChild(thumb);
+
+      var main = el("div", "ride-main");
+      var top = el("div", "ride-top");
+      top.appendChild(el("div", "ride-amt", money(r.amount)));
+      var tag = el("button", "tag " + (r.claimed ? "done" : "todo"), r.claimed ? "Claimed" : "To claim");
+      tag.type = "button";
+      tag.title = "Tap to change";
+      tag.addEventListener("click", function () {
+        r.claimed = !r.claimed;
+        save();
+        renderTaxi();
+      });
+      top.appendChild(tag);
+      main.appendChild(top);
+
+      var sub = fmt(r.date) + (r.receipt ? " · " + r.receipt : "");
+      main.appendChild(el("div", "ride-sub", sub));
+      if (r.note) main.appendChild(el("div", "ride-sub", r.note));
+
+      var acts = el("div", "ride-acts");
+      var edit = el("button", "danger-link", "Edit");
+      edit.style.color = "var(--ink-soft)";
+      edit.addEventListener("click", function () {
+        editingRide = r.id;
+        formPhoto = null;
+        formPhotoHas = !!r.photo;
+        $("taxi-date").value = r.date;
+        $("taxi-amount").value = r.amount;
+        $("taxi-receipt").value = r.receipt || "";
+        $("taxi-note").value = r.note || "";
+        $("taxi-form-title").textContent = "Edit ride";
+        $("save-taxi").textContent = "Update ride";
+        $("cancel-taxi").style.display = "";
+        renderPhotoSlot();
+        window.scrollTo(0, 0);
+        toast("Editing " + fmt(r.date) + " — change it and press Update");
+      });
+      var del = el("button", "danger-link", "Delete");
+      del.addEventListener("click", function () {
+        confirmDialog({
+          title: "Delete ride?",
+          message: "Delete the " + money(r.amount) + " ride on " + fmt(r.date) +
+            (r.photo ? ", including its receipt screenshot" : "") + "? This can't be undone.",
+          confirmLabel: "Delete",
+          onConfirm: function () {
+            var i = db.taxi.indexOf(r);
+            if (i !== -1) db.taxi.splice(i, 1);
+            if (r.photo) photoDel(r.id);
+            if (editingRide === r.id) resetTaxiForm();
+            save();
+            renderTaxi();
+            renderTodayStatus();
+            toast("Ride deleted");
+          }
+        });
+      });
+      acts.appendChild(edit);
+      acts.appendChild(del);
+      main.appendChild(acts);
+
+      row.appendChild(main);
+      list.appendChild(row);
+    });
+  }
+
   /* ---------- month ---------- */
   function monthEntries(ym) {
     return Object.keys(db.entries).filter(function (iso) { return iso.slice(0, 7) === ym; })
@@ -1061,6 +1624,37 @@
         money(db.settings.allowance) + " = " + money(driven.length * db.settings.allowance) + " total allowance.";
     }
 
+    /* taxi table */
+    var tt = $("taxi-table");
+    tt.textContent = "";
+    var tTotal = $("taxi-month-total");
+    tTotal.textContent = "";
+    var rides = monthRides(ym);
+    if (!rides.length) {
+      tt.appendChild(el("caption", "empty", "No rides logged this month."));
+    } else {
+      var thead3 = el("thead"); var hr3 = el("tr");
+      ["Date", "Receipt", "Amount"].forEach(function (h, i) { hr3.appendChild(el("th", i === 2 ? "num" : null, h)); });
+      thead3.appendChild(hr3); tt.appendChild(thead3);
+      var tb3 = el("tbody");
+      rides.forEach(function (r) {
+        var tr = el("tr");
+        tr.appendChild(el("td", null, fmt(r.date)));
+        tr.appendChild(el("td", null, r.receipt || "–"));
+        tr.appendChild(el("td", "num", money(r.amount)));
+        tb3.appendChild(tr);
+      });
+      tt.appendChild(tb3);
+      var tSum = rides.reduce(function (s, r) { return s + r.amount; }, 0);
+      var tOpen = rides.filter(function (r) { return !r.claimed; });
+      var tLine = rides.length + " ride" + (rides.length === 1 ? "" : "s") + " = " + money(tSum) + " total.";
+      if (tOpen.length) {
+        tLine += " " + tOpen.length + " still to claim (" +
+          money(tOpen.reduce(function (s, r) { return s + r.amount; }, 0)) + ").";
+      }
+      tTotal.textContent = tLine;
+    }
+
     /* OT table */
     var ot = $("ot-table");
     ot.textContent = "";
@@ -1100,6 +1694,8 @@
   function resetModal() {
     $("modal-message").style.display = "none";
     $("modal-message").textContent = "";
+    $("modal-img").style.display = "none";
+    $("modal-img").removeAttribute("src");
     $("modal-text").style.display = "";
     $("modal-hint").textContent = "";
     $("modal-close").style.display = "";
@@ -1123,6 +1719,41 @@
     });
     actions.appendChild(cancelBtn);
     actions.appendChild(okBtn);
+    $("overlay").hidden = false;
+  }
+
+  /* full-size receipt, with a Share button so it can go straight into the
+     company portal or an email without a detour through Photos */
+  function openPhoto(blob) {
+    resetModal();
+    $("modal-title").textContent = "Receipt";
+    $("modal-text").style.display = "none";
+    var img = $("modal-img");
+    img.src = objUrl(blob);
+    img.style.display = "block";
+    var actions = $("modal-actions");
+    actions.textContent = "";
+
+    var file = null;
+    try { file = new File([blob], "receipt.jpg", { type: blob.type || "image/jpeg" }); } catch (e) {}
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      var shareBtn = el("button", "secondary", "Share");
+      shareBtn.addEventListener("click", function () {
+        navigator.share({ files: [file] }).then(function () {}, function () { /* share sheet cancelled */ });
+      });
+      actions.appendChild(shareBtn);
+    }
+    var dl = el("button", "secondary", "Save image");
+    dl.addEventListener("click", function () {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "receipt.jpg";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    });
+    actions.appendChild(dl);
     $("overlay").hidden = false;
   }
 
@@ -1346,6 +1977,16 @@
       function () { markClaimed(c.ym, c.n); });
   });
 
+  $("copy-taxi").addEventListener("click", function () {
+    var ym = $("month-pick").value || todayISO().slice(0, 7);
+    var rides = monthRides(ym);
+    if (!rides.length) { toast("No rides to copy for this month"); return; }
+    var text = rides.map(function (r) {
+      return fmt(r.date) + "\t" + (r.receipt || "-") + "\t" + r.amount.toFixed(2);
+    }).join("\n");
+    openExport("Taxi claims — " + monthLabel(ym), text, null);
+  });
+
   /* ---------- settings ---------- */
   function renderSettings() {
     var list = $("vehicle-list");
@@ -1377,6 +2018,11 @@
       row.appendChild(del);
       list.appendChild(row);
     });
+    /* each collapsed section shows its own headline value, so Settings can
+       be read at a glance without opening anything */
+    $("veh-count").textContent = db.vehicles.length + (db.vehicles.length === 1 ? " plate" : " plates");
+    $("pay-meta").textContent = money(db.settings.allowance) + "/day" +
+      (db.settings.baseRate ? " · " + money(db.settings.baseRate) + "/hr" : " · no hourly rate set");
     $("allowance").value = db.settings.allowance;
     $("base-rate").value = db.settings.baseRate || "";
     $("mult-low").value = db.settings.multLow;
@@ -1470,17 +2116,21 @@
     if (!("Notification" in window)) {
       b.textContent = "Notifications not supported in this browser";
       b.disabled = true;
+      $("notif-meta").textContent = "Unavailable";
       return;
     }
     if (Notification.permission === "granted") {
       b.textContent = "Notifications are on ✓";
       b.disabled = true;
+      $("notif-meta").textContent = "On";
     } else if (Notification.permission === "denied") {
       b.textContent = "Notifications blocked — allow them in browser settings";
       b.disabled = true;
+      $("notif-meta").textContent = "Blocked";
     } else {
       b.textContent = "Turn on notifications";
       b.disabled = false;
+      $("notif-meta").textContent = "Off";
     }
   }
   $("enable-notif").addEventListener("click", function () {
@@ -1521,7 +2171,8 @@
             db = load();
             save();
             selectedPlate = null;
-            renderPlates(); renderTodayStatus(); renderSettings(); renderClaimReminder();
+            resetTaxiForm();
+            renderPlates(); renderTodayStatus(); renderSettings(); renderClaimReminder(); renderTaxi();
             toast("Backup restored");
           }
         });
@@ -1537,6 +2188,7 @@
   var now = new Date();
   $("today-line").textContent = DAYS[now.getDay()] + " " + fmt(todayISO());
   renderPlates();
+  resetTaxiForm();
   renderTodayStatus();
   renderClaimReminder();
 })();
