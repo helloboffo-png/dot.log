@@ -720,7 +720,7 @@
       </div>
     </details>
 
-    <p class="hint" style="text-align:center; margin: 4px 0 0;">DOT.log · v2.3 (13 Aug 2026)<br>Gimme the moolah</p>
+    <p class="hint" style="text-align:center; margin: 4px 0 0;">DOT.log · v2.4 (14 Aug 2026)<br>Gimme the moolah</p>
   </section>
 </div>
 
@@ -2307,6 +2307,21 @@
     this.value = "";
   });
 
+  /* The GitHub build's "Update ready" prompt reloads the page, which would
+     throw away anything typed but not saved. That prompt lives outside this
+     closure (it's service-worker code, and the artifact build has no service
+     worker at all), so this is the one deliberate seam it can ask through.
+     Unused in the artifact build, where nothing ever calls it. */
+  window.dotlogHasUnsaved = function () {
+    try {
+      return formIsDirty() ||
+        !!editingRide ||
+        !!formPhoto ||
+        $("taxi-amount").value.trim() !== "" ||
+        $("taxi-receipt").value.trim() !== "";
+    } catch (e) { return false; }
+  };
+
   /* ---------- boot ---------- */
   var now = new Date();
   $("today-line").textContent = DAYS[now.getDay()] + " " + fmt(todayISO());
@@ -2318,11 +2333,112 @@
 </script>
 
 <script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", function () {
-    navigator.serviceWorker.register("sw.js").catch(function () {});
+/* GITHUB-ONLY — service worker registration and the update prompt.
+   (The artifact build is served without a service worker, so none of this
+   applies there; the fragment-derivation script cuts the file at the
+   GITHUB-ONLY marker above.)
+
+   The app launches from cache on purpose so it opens with no signal, which
+   means a fresh deploy can't show up until a later launch. That left people
+   closing and reopening twice, guessing whether it had worked. Instead the
+   incoming worker waits, and the page offers a one-tap reload the moment
+   the new version is genuinely downloaded and ready. */
+(function () {
+  if (!("serviceWorker" in navigator)) return;
+
+  var CHECK_GAP_MS = 10 * 60 * 1000;
+  var lastCheck = 0;
+  var reg = null;
+
+  function showBar(worker) {
+    if (document.getElementById("update-bar")) return;
+
+    var style = document.createElement("style");
+    style.textContent =
+      ".update-bar{position:fixed;left:16px;right:16px;" +
+      "bottom:calc(72px + env(safe-area-inset-bottom));max-width:448px;margin:0 auto;" +
+      "display:flex;align-items:center;gap:12px;background:var(--accent);" +
+      "color:var(--accent-ink);border-radius:12px;padding:11px 12px 11px 16px;" +
+      "box-shadow:var(--shadow);z-index:15;font-size:14px;font-weight:700}" +
+      ".update-bar span{flex:1}" +
+      ".update-bar button{font:inherit;font-size:13px;font-weight:700;" +
+      "background:var(--accent-ink);color:var(--accent);border:none;border-radius:8px;" +
+      "padding:7px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent}";
+    document.head.appendChild(style);
+
+    var bar = document.createElement("div");
+    bar.className = "update-bar";
+    bar.id = "update-bar";
+    var label = document.createElement("span");
+    label.textContent = "Update ready";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Reload";
+
+    /* reloading throws away anything typed but not saved, so when there IS
+       unsaved work the first tap explains rather than acts — no dialog, just
+       an honest label and a second deliberate tap */
+    var armed = false;
+    btn.addEventListener("click", function () {
+      var dirty = false;
+      try { dirty = typeof window.dotlogHasUnsaved === "function" && window.dotlogHasUnsaved(); }
+      catch (e) {}
+      if (dirty && !armed) {
+        armed = true;
+        label.textContent = "You have an unsaved entry — reloading loses it";
+        btn.textContent = "Reload anyway";
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Updating…";
+      worker.postMessage({ type: "SKIP_WAITING" });
+    });
+
+    bar.appendChild(label);
+    bar.appendChild(btn);
+    document.body.appendChild(bar);
+  }
+
+  function watch(r) {
+    /* a worker left waiting from an earlier visit */
+    if (r.waiting && navigator.serviceWorker.controller) showBar(r.waiting);
+    r.addEventListener("updatefound", function () {
+      var incoming = r.installing;
+      if (!incoming) return;
+      incoming.addEventListener("statechange", function () {
+        /* "installed" while a controller already exists means this is an
+           update; without a controller it's just the first install on a
+           new device, which has nothing to announce */
+        if (incoming.state === "installed" && navigator.serviceWorker.controller) showBar(incoming);
+      });
+    });
+  }
+
+  var reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", function () {
+    if (reloading) return; /* some browsers fire this twice */
+    reloading = true;
+    window.location.reload();
   });
-}
+
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").then(function (r) {
+      reg = r;
+      lastCheck = Date.now();
+      watch(r);
+    }).catch(function () {});
+  });
+
+  /* a home-screen app can stay open for days without ever reloading, so
+     checking when it returns to the foreground is the only thing that will
+     ever notice a deploy on a phone that's never fully closed */
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden || !reg) return;
+    if (Date.now() - lastCheck < CHECK_GAP_MS) return;
+    lastCheck = Date.now();
+    reg.update().catch(function () {});
+  });
+})();
 </script>
 </body>
 </html>

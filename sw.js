@@ -2,7 +2,7 @@
    Bump CACHE_NAME whenever index.html changes so old cached copies get
    cleaned up — the fetch handler below already keeps things fresh in the
    background on its own, this is just a belt-and-braces cleanup trigger. */
-const CACHE_NAME = "dotlog-v6";
+const CACHE_NAME = "dotlog-v7";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -18,7 +18,16 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
   );
-  self.skipWaiting();
+  /* Deliberately NOT skipWaiting() here. This worker sits in "waiting"
+     until the page's Update ready prompt is tapped, so a new version is
+     never swapped in underneath someone half-way through logging a day.
+     If the prompt is ignored, it activates on its own once the app is
+     fully closed — the old close-and-reopen behaviour, still intact. */
+});
+
+/* the page asks for the swap when the user taps Reload */
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
