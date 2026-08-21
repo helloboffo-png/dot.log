@@ -747,6 +747,14 @@
       </div>
     </details>
 
+    <!-- hidden by default and revealed only by the service-worker code, so
+         the artifact build never shows a button that can't do anything -->
+    <div class="card" id="update-section" style="display:none;">
+      <h2>App version</h2>
+      <p class="hint" id="update-status">You're on v2.5.</p>
+      <button class="secondary" id="check-update" style="width:100%;">Check for update</button>
+    </div>
+
     <p class="hint" style="text-align:center; margin: 4px 0 0;">DOT.log · v2.5 (19 Aug 2026)<br>Gimme the moolah</p>
   </section>
 </div>
@@ -2764,11 +2772,85 @@
     window.location.reload();
   });
 
+  /* Manual "Check for update" in Settings. The bar only appears once the
+     browser happens to notice a new version; this is the way to ask on
+     demand instead of closing and reopening and hoping. */
+  function wireCheckButton() {
+    var section = document.getElementById("update-section");
+    var btn = document.getElementById("check-update");
+    var status = document.getElementById("update-status");
+    if (!section || !btn || !status) return;
+    section.style.display = "";
+
+    var armed = false;
+    function takeIt(worker) {
+      status.textContent = "Update ready — reloading…";
+      worker.postMessage({ type: "SKIP_WAITING" });
+    }
+    btn.addEventListener("click", function () {
+      if (!reg) { status.textContent = "Updates aren't available in this browser."; return; }
+
+      /* reloading discards a half-typed entry, same guard as the bar */
+      var dirty = false;
+      try { dirty = typeof window.dotlogHasUnsaved === "function" && window.dotlogHasUnsaved(); }
+      catch (e) {}
+      if (dirty && !armed) {
+        armed = true;
+        status.textContent = "You have an unsaved entry — updating would lose it.";
+        btn.textContent = "Check anyway";
+        return;
+      }
+
+      btn.disabled = true;
+      status.textContent = "Checking…";
+
+      /* one already sitting there from earlier */
+      if (reg.waiting) { takeIt(reg.waiting); return; }
+
+      var settled = false;
+      var giveUp = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        status.textContent = "You're on the latest version (v2.5).";
+        btn.disabled = false;
+        btn.textContent = "Check for update";
+        armed = false;
+      }, 6000);
+
+      function onFound() {
+        var incoming = reg.installing || reg.waiting;
+        if (!incoming || settled) return;
+        status.textContent = "Downloading update…";
+        if (incoming.state === "installed") { settled = true; clearTimeout(giveUp); takeIt(incoming); return; }
+        incoming.addEventListener("statechange", function () {
+          if (settled) return;
+          if (incoming.state === "installed") { settled = true; clearTimeout(giveUp); takeIt(incoming); }
+        });
+      }
+      reg.addEventListener("updatefound", onFound);
+
+      reg.update().then(function () {
+        lastCheck = Date.now();
+        if (reg.waiting && !settled) { settled = true; clearTimeout(giveUp); takeIt(reg.waiting); return; }
+        if (reg.installing) onFound();
+      }, function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(giveUp);
+        status.textContent = "Couldn't check — no internet connection.";
+        btn.disabled = false;
+        btn.textContent = "Check for update";
+        armed = false;
+      });
+    });
+  }
+
   window.addEventListener("load", function () {
     navigator.serviceWorker.register("sw.js").then(function (r) {
       reg = r;
       lastCheck = Date.now();
       watch(r);
+      wireCheckButton();
     }).catch(function () {});
   });
 
