@@ -159,6 +159,8 @@
   .seg button small { display: block; font-weight: 400; font-size: 11px; color: var(--ink-soft); }
   /* three fixed labels that must each sit on one line at 375px */
   #theme-picker button { font-size: 12px; padding: 10px 2px; }
+  /* month pickers sit directly under their card heading */
+  #history-month, #taxi-month { margin: 8px 0 10px; font-weight: 600; }
 
   /* ---- inputs ---- */
   label.field { display: block; font-size: 13px; font-weight: 600; color: var(--ink-soft); margin: 12px 0 4px; }
@@ -262,6 +264,19 @@
      them than the rest of the row — keeps them from wrapping apart from
      each other and reduces mis-taps between a safe and a destructive action */
   .entry .actions { display: flex; gap: 18px; white-space: nowrap; flex: 0 0 auto; }
+  /* History rows: date + plate + actions on one line, everything else on a
+     full-width line beneath. Squeezing the day and OT into a ~100px column
+     beside the plate made them wrap, so rows with OT stood 36px taller than
+     rows without and the list looked ragged. Separate class from .entry
+     because Settings' vehicle list still wants the plain flex row. */
+  .dayrow { padding: 11px 2px; border-bottom: 1px solid var(--line); }
+  .dayrow:last-child { border-bottom: none; }
+  .dayrow-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .dayrow .when { font-size: 14px; font-weight: 600; }
+  .dayrow .what { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+  .dayrow .actions { display: flex; gap: 18px; white-space: nowrap; }
+  .dayrow-sub { font-size: 12px; color: var(--ink-soft); margin-top: 3px; }
+
   .ot-pill {
     font-size: 12px; font-weight: 700;
     background: color-mix(in srgb, var(--accent) 18%, transparent);
@@ -500,6 +515,9 @@
 
       <button class="primary" id="save-entry">Save this day</button>
     </div>
+    <!-- version sits here too, not only in Settings: asking a colleague
+         what they're running should take one screenshot of the main screen -->
+    <p class="hint" style="text-align:center; margin: 2px 0 0;">DOT.log · v2.5</p>
   </section>
 
   <!-- ============ TAXI ============ -->
@@ -546,6 +564,7 @@
     <div class="card">
       <h2>Logged receipts</h2>
       <p class="hint" id="taxi-summary"></p>
+      <select id="taxi-month" aria-label="Receipts to show"></select>
       <div id="taxi-list"></div>
     </div>
   </section>
@@ -553,8 +572,9 @@
   <!-- ============ HISTORY ============ -->
   <section class="screen" id="screen-history">
     <div class="card">
-      <h2>Recent entries</h2>
-      <p class="hint">Newest first. Tap Edit to load a day back into the log form.</p>
+      <h2>Days logged</h2>
+      <select id="history-month" aria-label="Month to show"></select>
+      <p class="hint" id="history-summary"></p>
       <div id="history-list"></div>
     </div>
   </section>
@@ -692,14 +712,21 @@
     <details class="card sec">
       <summary>
         <span class="sec-title">Backup</span>
+        <span class="sec-meta" id="storage-meta"></span>
         <span class="chev"></span>
       </summary>
       <div class="sec-body">
-        <p class="hint">Your data lives only on this device. Export a backup file now and then; import it on a new phone to restore everything.</p>
-        <p class="hint">Receipt screenshots are the one exception — they're far too big for a backup file, so they stay on this phone only. The originals are still in your own Photos app, and once a receipt is uploaded to the portal you don't need this copy anyway.</p>
+        <p class="hint">Your data lives only on this device. Export a backup now and then; import it on a new phone to restore everything.</p>
+        <div class="formula-box" id="storage-box">
+          <p class="hint" style="margin:0" id="storage-detail"></p>
+        </div>
         <div class="btn-row">
-          <button class="secondary" id="export-data">Export backup</button>
-          <button class="secondary" id="import-data">Import backup</button>
+          <button class="secondary" id="export-data">Backup</button>
+          <button class="secondary" id="import-data">Restore</button>
+        </div>
+        <p class="hint" style="margin-top:14px;">The plain backup above is small and quick, but holds no receipt screenshots. The full one includes every screenshot, so it is large and takes a while — use it before changing phones.</p>
+        <div class="btn-row">
+          <button class="secondary" id="export-archive">Full backup, with screenshots</button>
         </div>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none">
       </div>
@@ -720,7 +747,7 @@
       </div>
     </details>
 
-    <p class="hint" style="text-align:center; margin: 4px 0 0;">DOT.log · v2.4 (14 Aug 2026)<br>Gimme the moolah</p>
+    <p class="hint" style="text-align:center; margin: 4px 0 0;">DOT.log · v2.5 (19 Aug 2026)<br>Gimme the moolah</p>
   </section>
 </div>
 
@@ -784,6 +811,24 @@
   ];
   /* plates retired from the fleet — stripped from every install, even ones already seeded */
   var RETIRED_PLATES = ["SNW7808G", "SNW7807H", "SNT4123G", "SNP7769H"];
+  /* Bump this whenever SEED_PLATES or RETIRED_PLATES changes. The old
+     one-shot fleetSeeded / retiredCleaned flags meant a phone applied the
+     roster exactly once and then froze — four plates were retired in the
+     first month alone, so every install was going to drift out of date and
+     never catch up. A version number lets later changes reach phones that
+     are already set up. */
+  var FLEET_VERSION = 1;
+  var fleetChange = null; /* what this load actually changed, shown once on the Log screen */
+
+  /* plates are compared with spaces removed, so "SNW 1234 A" and
+     "SNW1234A" are one vehicle rather than two near-identical dropdown
+     entries that split a month's claims between them */
+  function plateKey(p) { return String(p).toUpperCase().replace(/\s+/g, ""); }
+  function hasPlate(list, p) {
+    var k = plateKey(p);
+    for (var i = 0; i < list.length; i++) if (plateKey(list[i]) === k) return true;
+    return false;
+  }
   function defaults() {
     return {
       vehicles: SEED_PLATES.slice(),
@@ -827,23 +872,35 @@
     if (db.settings.multHigh === undefined || isNaN(db.settings.multHigh)) db.settings.multHigh = 2;
     if (["light", "dark", "auto"].indexOf(db.settings.theme) === -1) db.settings.theme = "auto";
     if (!db.dismissed) db.dismissed = {};
-    /* one-time merge of the company fleet into existing installs;
-       the flag means a plate the user deletes later stays deleted */
-    if (!db.fleetSeeded) {
+    /* Fleet roster, applied once per FLEET_VERSION rather than once ever.
+       Installs from before this existed carry the old fleetSeeded /
+       retiredCleaned flags; treat those as having completed version 1 so
+       nobody gets the current roster re-applied over their own edits. */
+    if (db.fleetVersion === undefined) {
+      db.fleetVersion = (db.fleetSeeded && db.retiredCleaned) ? 1 : 0;
+    }
+    if (db.fleetVersion < FLEET_VERSION) {
+      var added = [], removed = [];
       SEED_PLATES.forEach(function (p) {
-        if (db.vehicles.indexOf(p) === -1) db.vehicles.push(p);
+        if (!hasPlate(db.vehicles, p)) { db.vehicles.push(p); added.push(p); }
       });
-      db.fleetSeeded = true;
-    }
-    /* retired plates: stripped ONCE (not on every load) so re-adding one
-       later — deliberately or by typo — doesn't get silently erased forever */
-    if (!db.retiredCleaned) {
       RETIRED_PLATES.forEach(function (p) {
-        var idx = db.vehicles.indexOf(p);
-        if (idx !== -1) db.vehicles.splice(idx, 1);
+        for (var i = db.vehicles.length - 1; i >= 0; i--) {
+          if (plateKey(db.vehicles[i]) === plateKey(p)) {
+            removed.push(db.vehicles[i]);
+            db.vehicles.splice(i, 1);
+          }
+        }
       });
-      db.retiredCleaned = true;
+      /* only worth telling the user about on an update, not a fresh install
+         where every plate is "new" and the message would be noise */
+      if (db.fleetVersion > 0 && (added.length || removed.length)) {
+        fleetChange = { added: added, removed: removed };
+      }
+      db.fleetVersion = FLEET_VERSION;
     }
+    delete db.fleetSeeded;
+    delete db.retiredCleaned;
     Object.keys(db.entries).forEach(function (k) {
       var e = db.entries[k];
       if (!e.dayType) e.dayType = "normal";
@@ -958,6 +1015,46 @@
       if (!d) return;
       try { d.transaction("photos", "readwrite").objectStore("photos").delete(id); } catch (e) {}
     });
+  }
+
+  /* Ask the browser not to evict this site's storage. Without this, a phone
+     under storage pressure can quietly bin the receipt screenshots — the
+     exact failure the "gone" placeholder below was written for. Installed
+     web apps are usually granted this without prompting. Should have been
+     called the day the photo store was built. */
+  var persistState = "unknown";
+  function requestPersist() {
+    if (!navigator.storage || !navigator.storage.persist) { persistState = "unsupported"; return; }
+    navigator.storage.persisted().then(function (already) {
+      if (already) { persistState = "granted"; renderStorage(); return; }
+      navigator.storage.persist().then(function (ok) {
+        persistState = ok ? "granted" : "denied";
+        renderStorage();
+      }, function () { persistState = "unknown"; });
+    }, function () { persistState = "unknown"; });
+  }
+
+  function photoCount() {
+    return db.taxi.filter(function (r) { return r.photo; }).length;
+  }
+  function renderStorage() {
+    var meta = $("storage-meta"), detail = $("storage-detail");
+    if (!meta || !detail) return;
+    var n = photoCount();
+    meta.textContent = n + (n === 1 ? " photo" : " photos");
+    var lines = [n + " receipt screenshot" + (n === 1 ? "" : "s") + " stored on this phone."];
+    if (persistState === "granted") lines.push("Protected — the phone has been told not to delete them.");
+    else if (persistState === "denied") lines.push("NOT protected — the phone may delete these if it runs low on space. Take a full backup regularly.");
+    else if (persistState === "unsupported") lines.push("This browser can't protect them from being deleted when space runs low.");
+    detail.textContent = lines.join(" ");
+    if (navigator.storage && navigator.storage.estimate) {
+      navigator.storage.estimate().then(function (est) {
+        if (!est || !est.usage) return;
+        var mb = est.usage / 1048576;
+        detail.textContent = lines.join(" ") + " Using about " +
+          (mb < 0.1 ? Math.max(1, Math.round(est.usage / 1024)) + " KB" : mb.toFixed(1) + " MB") + ".";
+      }, function () {});
+    }
   }
 
   /* Phone screenshots are 3-4MB of mostly flat colour. Resize to a sane
@@ -1183,11 +1280,27 @@
     if (isNaN(ot) || ot < 0 || ot > 24) { toast("OT hours must be a number between 0 and 24"); return; }
     if (!selectedPlate && ot === 0) {
       if (db.entries[iso]) {
-        delete db.entries[iso];
-        save();
-        renderTodayStatus();
-        renderPlates(); /* clearing an entry can change recency order too */
-        toast("Entry for " + fmt(iso) + " cleared");
+        /* Saving a blank form over a day that already has an entry deletes
+           it. That used to happen on a single tap with only a toast, which
+           is a real way to lose a logged day — so it now has to be asked
+           for, with the entry being destroyed spelled out. */
+        var old = db.entries[iso];
+        var had = [];
+        if (old.plate) had.push(old.plate);
+        if (old.ot > 0) had.push(hoursStr(old.ot) + "h OT (" + DAY_TYPE_LABEL[old.dayType] + ")");
+        confirmDialog({
+          title: "Delete this day?",
+          message: fmt(iso) + " currently has " + (had.join(" · ") || "an entry") +
+            ". Saving with no plate and no OT deletes it. This can't be undone.",
+          confirmLabel: "Delete it",
+          onConfirm: function () {
+            delete db.entries[iso];
+            save();
+            renderTodayStatus();
+            renderPlates(); /* clearing an entry can change recency order too */
+            toast("Entry for " + fmt(iso) + " deleted");
+          }
+        });
       } else {
         toast("Nothing to save — pick a plate or add OT hours");
       }
@@ -1209,6 +1322,25 @@
       if (ym < cur) seen[ym] = true;
     });
     return Object.keys(seen).filter(function (ym) { return !db.dismissed[ym]; }).sort();
+  }
+
+  /* one-off note when an update changed the company vehicle list, so a
+     plate appearing or vanishing from the dropdown isn't a mystery */
+  function renderFleetChange() {
+    if (!fleetChange) return;
+    var box = $("claim-reminder");
+    var b = el("div", "claim-banner");
+    b.appendChild(el("strong", null, "Vehicle list updated"));
+    var bits = [];
+    if (fleetChange.added.length) bits.push("Added: " + fleetChange.added.join(", "));
+    if (fleetChange.removed.length) bits.push("Removed: " + fleetChange.removed.join(", "));
+    b.appendChild(el("span", null, bits.join(". ") + ". Past entries keep whatever plate they were saved with."));
+    var row = el("div", "btn-row");
+    var ok = el("button", "secondary", "OK");
+    ok.addEventListener("click", function () { fleetChange = null; b.remove(); });
+    row.appendChild(ok);
+    b.appendChild(row);
+    box.insertBefore(b, box.firstChild);
   }
 
   function renderClaimReminder() {
@@ -1260,24 +1392,68 @@
   }
 
   /* ---------- history ---------- */
+  /* every month that has at least one logged day, newest first */
+  function monthsWithEntries() {
+    var seen = {};
+    Object.keys(db.entries).forEach(function (iso) { seen[iso.slice(0, 7)] = true; });
+    return Object.keys(seen).sort().reverse();
+  }
+
+  /* History shows ONE month at a time, defaulting to the current one.
+     The old flat list was capped at 60 rows with no indication, so once
+     roughly three months had been logged the oldest simply stopped
+     appearing — invisible, and impossible to tell from a complete list. */
+  function renderHistoryMonths() {
+    var sel = $("history-month");
+    var months = monthsWithEntries();
+    var cur = todayISO().slice(0, 7);
+    /* the current month belongs in the list even before anything is logged
+       in it, otherwise the picker jumps to last month on the 1st */
+    if (months.indexOf(cur) === -1) months.unshift(cur);
+    var keep = sel.value;
+    sel.textContent = "";
+    months.forEach(function (ym) {
+      var o = el("option", null, monthLabel(ym) + (ym === cur ? " (this month)" : ""));
+      o.value = ym;
+      sel.appendChild(o);
+    });
+    sel.value = months.indexOf(keep) !== -1 ? keep : cur;
+  }
+
   function renderHistory() {
+    renderHistoryMonths();
+    var ym = $("history-month").value;
     var list = $("history-list");
     list.textContent = "";
-    var dates = Object.keys(db.entries).sort().reverse();
+
+    var dates = Object.keys(db.entries)
+      .filter(function (iso) { return iso.slice(0, 7) === ym; })
+      .sort().reverse();
+
+    var driven = dates.filter(function (iso) { return db.entries[iso].plate; }).length;
+    var otH = dates.reduce(function (s, iso) { return s + db.entries[iso].ot; }, 0);
+    var bits = [dates.length + " day" + (dates.length === 1 ? "" : "s") + " logged"];
+    if (driven) bits.push(driven + " driven · " + money(driven * db.settings.allowance));
+    if (otH > 0) bits.push(hoursStr(otH) + "h OT");
+    $("history-summary").textContent = dates.length ? bits.join(" · ") + "." : "";
+
     if (!dates.length) {
-      list.appendChild(el("div", "empty", "No entries yet — log your first day on the Log tab."));
+      list.appendChild(el("div", "empty",
+        ym === todayISO().slice(0, 7)
+          ? "Nothing logged this month yet — start on the Log tab."
+          : "Nothing logged in " + monthLabel(ym) + "."));
       return;
     }
-    dates.slice(0, 60).forEach(function (iso) {
+    dates.forEach(function (iso) {
       var e = db.entries[iso];
-      var row = el("div", "entry");
+      var row = el("div", "dayrow");
+      var top = el("div", "dayrow-top");
       var when = el("div", "when", fmt(iso));
       var sub = dayName(iso);
       if (e.dayType !== "normal") sub += " · " + DAY_TYPE_LABEL[e.dayType];
-      when.appendChild(el("small", null, sub));
+      if (e.ot > 0) sub += " · " + hoursStr(e.ot) + "h OT @ " + rateLabel(e);
       var what = el("div", "what");
       if (e.plate) what.appendChild(el("span", "plate-static", e.plate));
-      if (e.ot > 0) what.appendChild(el("span", "ot-pill", hoursStr(e.ot) + "h @ " + rateLabel(e)));
       var edit = el("button", "danger-link", "Edit");
       edit.style.color = "var(--ink-soft)";
       edit.addEventListener("click", function () {
@@ -1310,11 +1486,14 @@
       actions.appendChild(edit);
       actions.appendChild(del);
       what.appendChild(actions);
-      row.appendChild(when);
-      row.appendChild(what);
+      top.appendChild(when);
+      top.appendChild(what);
+      row.appendChild(top);
+      row.appendChild(el("div", "dayrow-sub", sub));
       list.appendChild(row);
     });
   }
+  $("history-month").addEventListener("change", renderHistory);
 
   /* ---------- taxi / ride claims ---------- */
   var editingRide = null;      /* id of the receipt loaded into the form, if any */
@@ -1470,6 +1649,8 @@
     addButton("＋ Add screenshot");
   }
 
+  $("taxi-month").addEventListener("change", renderTaxi);
+
   $("taxi-file").addEventListener("change", function () {
     var f = this.files[0];
     this.value = "";
@@ -1526,8 +1707,20 @@
 
     if (formPhoto) {
       photoPut(id, formPhoto, function (ok) {
-        if (!ok) toast("Ride saved, but the screenshot wouldn't store on this device");
         commit(ok);
+        /* A failed screenshot save used to be a toast, which reads like a
+           minor notice. The portal needs that image, so a missing one means
+           the claim can't be filed — that has to stop the user, and tell
+           them where to get the picture back from. */
+        if (!ok) {
+          confirmDialog({
+            title: "Screenshot not saved",
+            message: "The receipt details were saved, but the screenshot could not be stored — this phone is probably out of space. " +
+              "You'll need the picture to claim, so get it again from the Grab or Parking.sg app, then edit this receipt and add it.",
+            confirmLabel: "Got it",
+            onConfirm: function () {}
+          });
+        }
       });
       return;
     }
@@ -1536,6 +1729,33 @@
     if (existing && existing.photo && !formPhotoHas) photoDel(id);
     commit(formPhotoHas);
   });
+
+  function monthsWithRides() {
+    var seen = {};
+    db.taxi.forEach(function (r) { seen[r.date.slice(0, 7)] = true; });
+    return Object.keys(seen).sort().reverse();
+  }
+  function renderTaxiMonths() {
+    var sel = $("taxi-month");
+    var months = monthsWithRides();
+    var cur = todayISO().slice(0, 7);
+    if (months.indexOf(cur) === -1) months.unshift(cur);
+    var open = db.taxi.filter(function (r) { return !r.claimed; }).length;
+    var keep = sel.value;
+    sel.textContent = "";
+    if (open) {
+      var o = el("option", null, "Still to claim (" + open + ")");
+      o.value = "__open__";
+      sel.appendChild(o);
+    }
+    months.forEach(function (ym) {
+      var m = el("option", null, monthLabel(ym) + (ym === cur ? " (this month)" : ""));
+      m.value = ym;
+      sel.appendChild(m);
+    });
+    var valid = (keep === "__open__" && open) || months.indexOf(keep) !== -1;
+    sel.value = valid ? keep : cur;
+  }
 
   function renderTaxi() {
     releaseUrls();
@@ -1566,21 +1786,39 @@
     }
     $("taxi-summary").textContent = summary;
 
-    var rides = ridesSorted();
+    renderTaxiMonths();
+    var pick = $("taxi-month").value;
+    var rides;
+    if (pick === "__open__") {
+      /* unclaimed receipts are the whole point of this screen and they
+         outlive the month they were logged in, so they get their own view
+         rather than being buried behind a month the user has moved past */
+      rides = unclaimed.slice().sort(function (a, b) {
+        if (a.date !== b.date) return a.date > b.date ? -1 : 1;
+        return a.id > b.id ? -1 : 1;
+      });
+    } else {
+      rides = monthRides(pick).slice().reverse();
+    }
+
     if (!rides.length) {
-      list.appendChild(el("div", "empty", "No rides logged yet."));
+      list.appendChild(el("div", "empty",
+        pick === "__open__" ? "Nothing outstanding — everything is marked claimed."
+          : pick === cur ? "Nothing logged this month yet."
+          : "Nothing logged in " + monthLabel(pick) + "."));
       return;
     }
 
     var shownMonth = null;
-    rides.slice(0, 60).forEach(function (r) {
-      /* claims are filed per month, so break the list on month boundaries
-         rather than making the eye parse 60 identical-looking dates */
+    rides.forEach(function (r) {
+      /* only the outstanding view spans months, so that's the only place
+         month headers earn their space */
       var ym = r.date.slice(0, 7);
-      if (ym !== shownMonth) {
+      if (pick === "__open__" && ym !== shownMonth) {
         shownMonth = ym;
-        var mTotal = monthRides(ym).reduce(function (s, x) { return s + x.amount; }, 0);
-        list.appendChild(el("div", "ride-month", monthLabel(ym) + " · " + money(mTotal)));
+        var mOpen = monthRides(ym).filter(function (x) { return !x.claimed; });
+        list.appendChild(el("div", "ride-month", monthLabel(ym) + " · " +
+          money(mOpen.reduce(function (s, x) { return s + x.amount; }, 0)) + " to claim"));
       }
       var row = el("div", "ride");
 
@@ -2154,6 +2392,7 @@
       b.classList.toggle("on", b.dataset.v === db.settings.theme);
     });
     renderNotifButton();
+    renderStorage();
   }
 
   document.querySelectorAll("#theme-picker button").forEach(function (b) {
@@ -2185,7 +2424,9 @@
        export assumes 1 char = 1 byte, which only holds for ASCII text */
     var p = $("new-plate").value.trim().toUpperCase().replace(/[^A-Z0-9 ]/g, "");
     if (!p) { toast("Type a plate number first"); return; }
-    if (db.vehicles.indexOf(p) !== -1) { toast(p + " is already in your list"); return; }
+    /* compares with spaces ignored, so typing "SNW 1234 A" when
+       "SNW1234A" already exists is caught rather than creating a twin */
+    if (hasPlate(db.vehicles, p)) { toast(p + " is already in your list"); return; }
     db.vehicles.push(p);
     $("new-plate").value = "";
     selectedPlate = p; /* pre-select it — it has no drive history yet, so it'd otherwise bury itself at the bottom of the list */
@@ -2275,6 +2516,53 @@
     toast("Backup downloaded");
   });
 
+  /* Full backup — the plain one above carries no screenshots at all, so a
+     restore onto a new phone would silently arrive with every receipt
+     picture missing. This writes them in alongside the data.
+     Built as an array of string pieces handed to Blob rather than one giant
+     JSON.stringify, because a few hundred base64 screenshots is tens of
+     megabytes and building that as a single string can fail outright on a
+     phone. Photos are read one at a time for the same reason. */
+  function blobToDataUrl(blob, cb) {
+    var r = new FileReader();
+    r.onload = function () { cb(r.result); };
+    r.onerror = function () { cb(null); };
+    r.readAsDataURL(blob);
+  }
+  $("export-archive").addEventListener("click", function () {
+    var withPhotos = db.taxi.filter(function (r) { return r.photo; });
+    var parts = ['{"format":"dotlog-archive-1","data":', JSON.stringify(db), ',"photos":{'];
+    var i = 0, written = 0, missing = 0;
+    toast("Building full backup — this can take a while");
+    (function next() {
+      if (i >= withPhotos.length) {
+        parts.push("}}");
+        var blob = new Blob(parts, { type: "application/json" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "dotlog-full-backup-" + todayISO() + ".json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        toast("Full backup ready — " + written + " screenshot" + (written === 1 ? "" : "s") +
+          (missing ? ", " + missing + " missing" : "") + ", " + (blob.size / 1048576).toFixed(1) + " MB");
+        return;
+      }
+      var rec = withPhotos[i++];
+      photoGet(rec.id, function (blob) {
+        if (!blob) { missing++; next(); return; }
+        blobToDataUrl(blob, function (url) {
+          if (url) {
+            parts.push((written ? "," : "") + JSON.stringify(rec.id) + ":" + JSON.stringify(url));
+            written++;
+          } else { missing++; }
+          next();
+        });
+      });
+    })();
+  });
+
   $("import-data").addEventListener("click", function () { $("import-file").click(); });
   $("import-file").addEventListener("change", function () {
     var f = this.files[0];
@@ -2282,12 +2570,20 @@
     var reader = new FileReader();
     reader.onload = function () {
       try {
-        var data = JSON.parse(reader.result);
+        var parsed = JSON.parse(reader.result);
+        /* accept both the plain backup and the full archive */
+        var isArchive = parsed && parsed.format === "dotlog-archive-1";
+        var data = isArchive ? parsed.data : parsed;
+        var photos = isArchive && parsed.photos ? parsed.photos : null;
         if (!data || typeof data.entries !== "object" || !Array.isArray(data.vehicles)) throw new Error("bad shape");
+        var photoN = photos ? Object.keys(photos).length : 0;
         confirmDialog({
           title: "Restore backup?",
           message: "Replace everything on this device with the backup (" +
-            Object.keys(data.entries).length + " entries, " + data.vehicles.length + " vehicles)?",
+            Object.keys(data.entries).length + " days, " +
+            (Array.isArray(data.taxi) ? data.taxi.length : 0) + " receipts, " +
+            data.vehicles.length + " vehicles" +
+            (photoN ? ", " + photoN + " screenshots" : ", no screenshots") + ")?",
           confirmLabel: "Restore",
           onConfirm: function () {
             localStorage.setItem(KEY, JSON.stringify(data));
@@ -2296,7 +2592,21 @@
             selectedPlate = null;
             resetTaxiForm();
             renderPlates(); renderTodayStatus(); renderSettings(); renderClaimReminder(); renderTaxi();
-            toast("Backup restored");
+            if (!photoN) { toast("Backup restored"); return; }
+            var ids = Object.keys(photos), k = 0, ok = 0;
+            toast("Restoring screenshots…");
+            (function put() {
+              if (k >= ids.length) {
+                renderTaxi();
+                renderStorage();
+                toast("Restored — " + ok + " of " + ids.length + " screenshots");
+                return;
+              }
+              var id = ids[k++];
+              fetch(photos[id]).then(function (r) { return r.blob(); })
+                .then(function (b) { photoPut(id, b, function (good) { if (good) ok++; put(); }); },
+                      function () { put(); });
+            })();
           }
         });
       } catch (e) {
@@ -2325,10 +2635,17 @@
   /* ---------- boot ---------- */
   var now = new Date();
   $("today-line").textContent = DAYS[now.getDay()] + " " + fmt(todayISO());
-  renderPlates();
+  /* Load today's saved entry into the form on open. The form used to start
+     blank even when the day already had an entry, so the screen showed
+     "nothing logged" over a day that was in fact logged — and one tap on
+     Save would then wipe it. Loading it means the form always shows what
+     is actually stored. */
+  loadEntryIntoForm(todayISO());
   resetTaxiForm();
   renderTodayStatus();
   renderClaimReminder();
+  renderFleetChange();
+  requestPersist();
 })();
 </script>
 
@@ -2399,9 +2716,35 @@
     document.body.appendChild(bar);
   }
 
+  /* If the Update ready bar is ignored for long enough, take the update
+     anyway on the next launch. Removing skipWaiting() gave people a choice,
+     but a phone whose owner never fully closes the app and never taps the
+     bar would otherwise sit on one version forever — which is how
+     colleagues end up months behind with no way to tell anyone. */
+  var STALL_KEY = "driveotlog.updateSeen";
+  var STALL_MS = 7 * 24 * 60 * 60 * 1000;
+  function noteWaiting(worker) {
+    var since = 0;
+    try { since = parseInt(localStorage.getItem(STALL_KEY), 10) || 0; } catch (e) {}
+    if (!since) {
+      try { localStorage.setItem(STALL_KEY, String(Date.now())); } catch (e) {}
+      return;
+    }
+    if (Date.now() - since > STALL_MS) {
+      try { localStorage.removeItem(STALL_KEY); } catch (e) {}
+      worker.postMessage({ type: "SKIP_WAITING" });
+    }
+  }
+  try {
+    /* cleared once the running page is the new version */
+    navigator.serviceWorker.getRegistration().then(function (r) {
+      if (r && !r.waiting) localStorage.removeItem(STALL_KEY);
+    }, function () {});
+  } catch (e) {}
+
   function watch(r) {
     /* a worker left waiting from an earlier visit */
-    if (r.waiting && navigator.serviceWorker.controller) showBar(r.waiting);
+    if (r.waiting && navigator.serviceWorker.controller) { noteWaiting(r.waiting); showBar(r.waiting); }
     r.addEventListener("updatefound", function () {
       var incoming = r.installing;
       if (!incoming) return;
