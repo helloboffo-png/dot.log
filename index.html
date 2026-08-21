@@ -517,7 +517,7 @@
     </div>
     <!-- version sits here too, not only in Settings: asking a colleague
          what they're running should take one screenshot of the main screen -->
-    <p class="hint" style="text-align:center; margin: 2px 0 0;">DOT.log · v2.5</p>
+    <p class="hint" style="text-align:center; margin: 2px 0 0;">DOT.log · v2.6</p>
   </section>
 
   <!-- ============ TAXI ============ -->
@@ -751,11 +751,11 @@
          the artifact build never shows a button that can't do anything -->
     <div class="card" id="update-section" style="display:none;">
       <h2>App version</h2>
-      <p class="hint" id="update-status">You're on v2.5.</p>
+      <p class="hint" id="update-status">You're on v2.6.</p>
       <button class="secondary" id="check-update" style="width:100%;">Check for update</button>
     </div>
 
-    <p class="hint" style="text-align:center; margin: 4px 0 0;">DOT.log · v2.5 (19 Aug 2026)<br>Gimme the moolah</p>
+    <p class="hint" style="text-align:center; margin: 4px 0 0;">DOT.log · v2.6 (21 Aug 2026)<br>Gimme the moolah</p>
   </section>
 </div>
 
@@ -826,6 +826,15 @@
      never catch up. A version number lets later changes reach phones that
      are already set up. */
   var FLEET_VERSION = 1;
+  /* Plates introduced AFTER the original roster, listed against the version
+     that introduced them. Existing installs get exactly these, never the
+     whole of SEED_PLATES — otherwise a bump would resurrect every plate the
+     user had deleted. SEED_PLATES is only for a first-time install.
+     To add a vehicle later: put it in SEED_PLATES (for new installs), add it
+     here under the next version number, and bump FLEET_VERSION to match. */
+  var PLATE_ADDITIONS = {
+    /* 2: ["SBB1111Z"], */
+  };
   var fleetChange = null; /* what this load actually changed, shown once on the Log screen */
 
   /* plates are compared with spaces removed, so "SNW 1234 A" and
@@ -887,11 +896,22 @@
     if (db.fleetVersion === undefined) {
       db.fleetVersion = (db.fleetSeeded && db.retiredCleaned) ? 1 : 0;
     }
+    /* an install that has never held the roster at all gets it in full,
+       exactly as the old fleetSeeded flag did */
+    if (db.fleetVersion === 0) {
+      SEED_PLATES.forEach(function (p) {
+        if (!hasPlate(db.vehicles, p)) db.vehicles.push(p);
+      });
+    }
     if (db.fleetVersion < FLEET_VERSION) {
       var added = [], removed = [];
-      SEED_PLATES.forEach(function (p) {
-        if (!hasPlate(db.vehicles, p)) { db.vehicles.push(p); added.push(p); }
-      });
+      /* walk every version the user has missed, so skipping one still
+         delivers its vehicles */
+      for (var v = db.fleetVersion + 1; v <= FLEET_VERSION; v++) {
+        (PLATE_ADDITIONS[v] || []).forEach(function (p) {
+          if (!hasPlate(db.vehicles, p)) { db.vehicles.push(p); added.push(p); }
+        });
+      }
       RETIRED_PLATES.forEach(function (p) {
         for (var i = db.vehicles.length - 1; i >= 0; i--) {
           if (plateKey(db.vehicles[i]) === plateKey(p)) {
@@ -1316,6 +1336,7 @@
     }
     db.entries[iso] = { date: iso, plate: selectedPlate, ot: ot, dayType: selectedDayType };
     save();
+    wantHistoryMonth = iso.slice(0, 7); /* so History opens on the month just saved into */
     renderTodayStatus();
     renderPlates(); /* re-sort the dropdown now that this plate is the most recently driven */
     toast("Saved " + fmt(iso) + (selectedPlate ? " · " + selectedPlate : "") + (ot ? " · " + hoursStr(ot) + "h OT" : ""));
@@ -1353,9 +1374,12 @@
 
   function renderClaimReminder() {
     var box = $("claim-reminder");
+    /* this clears the whole container, which also holds the roster-change
+       note — so that has to be put back on every pass, or dismissing a
+       claim reminder silently takes the roster note with it */
     box.textContent = "";
     var pending = pendingClaimMonths();
-    if (!pending.length) return;
+    if (!pending.length) { renderFleetChange(); return; }
     var ym = pending[pending.length - 1]; // most recent finished month
     var entries = monthEntries(ym);
     var driven = entries.filter(function (e) { return e.plate; }).length;
@@ -1386,6 +1410,7 @@
     row.appendChild(dis);
     banner.appendChild(row);
     box.appendChild(banner);
+    renderFleetChange(); /* re-add the roster note the clear above removed */
 
     /* system notification too, once per month, if the user turned them on */
     try {
@@ -1411,6 +1436,7 @@
      The old flat list was capped at 60 rows with no indication, so once
      roughly three months had been logged the oldest simply stopped
      appearing — invisible, and impossible to tell from a complete list. */
+  var wantHistoryMonth = null; /* same purpose as wantTaxiMonth */
   function renderHistoryMonths() {
     var sel = $("history-month");
     var months = monthsWithEntries();
@@ -1418,7 +1444,8 @@
     /* the current month belongs in the list even before anything is logged
        in it, otherwise the picker jumps to last month on the 1st */
     if (months.indexOf(cur) === -1) months.unshift(cur);
-    var keep = sel.value;
+    var keep = wantHistoryMonth || sel.value;
+    wantHistoryMonth = null;
     sel.textContent = "";
     months.forEach(function (ym) {
       var o = el("option", null, monthLabel(ym) + (ym === cur ? " (this month)" : ""));
@@ -1708,6 +1735,7 @@
       else db.taxi.push(rec);
       save();
       resetTaxiForm();
+      wantTaxiMonth = rec.date.slice(0, 7); /* show the month it just went into */
       renderTaxi();
       renderTodayStatus();
       toast((existing ? "Updated " : "Saved ") + money(rec.amount) + " " + KIND[rec.kind].label.toLowerCase());
@@ -1743,13 +1771,19 @@
     db.taxi.forEach(function (r) { seen[r.date.slice(0, 7)] = true; });
     return Object.keys(seen).sort().reverse();
   }
+  /* set when something is saved, so the list jumps to the month it landed
+     in. Without this, saving a receipt while looking at an older month left
+     the new one invisible — the entry was stored fine, but the screen still
+     showed the old month, which reads as the save having failed. */
+  var wantTaxiMonth = null;
   function renderTaxiMonths() {
     var sel = $("taxi-month");
     var months = monthsWithRides();
     var cur = todayISO().slice(0, 7);
     if (months.indexOf(cur) === -1) months.unshift(cur);
     var open = db.taxi.filter(function (r) { return !r.claimed; }).length;
-    var keep = sel.value;
+    var keep = wantTaxiMonth || sel.value;
+    wantTaxiMonth = null;
     sel.textContent = "";
     if (open) {
       var o = el("option", null, "Still to claim (" + open + ")");
@@ -2651,8 +2685,7 @@
   loadEntryIntoForm(todayISO());
   resetTaxiForm();
   renderTodayStatus();
-  renderClaimReminder();
-  renderFleetChange();
+  renderClaimReminder(); /* puts the roster note up too */
   requestPersist();
 })();
 </script>
@@ -2811,7 +2844,7 @@
       var giveUp = setTimeout(function () {
         if (settled) return;
         settled = true;
-        status.textContent = "You're on the latest version (v2.5).";
+        status.textContent = "You're on the latest version (v2.6).";
         btn.disabled = false;
         btn.textContent = "Check for update";
         armed = false;
